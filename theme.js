@@ -1,24 +1,5 @@
 /*
  * One Piece — Gear 5 Liberation · v6 "Prestige" (LastWave theme script, API v1)
- *
- * v6: a new Liberation Deck "Console" UI and premium player styling, an embedded typography
- * system (4 pairings), Wave Scrubber seek bar, A–B loop, Hi-Res badge and more.
- *
- * A ground-up, performance-first rewrite.
- *  - ONE render loop for every canvas; it runs only while audio plays, at a capped
- *    frame rate, with cached gradients and single-path drawing. Adaptive quality
- *    lowers the frame rate by itself if the machine cannot keep up.
- *  - Three quality tiers (Lite / Balanced / Rich). Big surfaces are static paint;
- *    blur is limited to the Deck, menus and the mini-player, and only above Lite.
- *  - No page-wide style invalidation per frame: animated values live on the Deck
- *    element or on dedicated canvases, never on <html>.
- *  - Deck drags with transforms, wallpaper softness is a cross-fade of two stored
- *    images (no live blur), EQ/vinyl/marquee animate with compositor-only transforms.
- *  New: Island deck, History drawer, Sleep timer with fade-out, Edge Spectrum along
- *  the player bar, custom accent colours, corner styles, session stats, tabbed
- *  Straw Hat Studio, performance centre, extra hotkeys.
- *
- * Host executes this file as a function body; intentionally no imports/exports.
  */
 const G5_VERSION = '6.0.0';
 const G5_ROUTE = '/app/straw-hat-studio';
