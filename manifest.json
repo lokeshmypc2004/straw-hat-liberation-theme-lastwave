@@ -1,0 +1,128 @@
+{
+  "id": "one-piece-gear5-liberation",
+  "name": "One Piece — Gear 5 Liberation",
+  "type": "theme",
+  "version": "6.0.0",
+  "apiVersion": 1,
+  "minAppVersion": "3.0.0",
+  "author": {
+    "name": "Local Custom Theme"
+  },
+  "description": "Prestige Edition: a new Liberation Deck Console with a Wave Scrubber seek bar, A–B loop and Hi-Res badge; an embedded typography system (4 pairings); a premium player dock; three quality tiers with adaptive frame rate; playbar mini-player button; Edge Spectrum, Sleep timer, nine skins, Scenes, Lyrics Cinema and a tabbed Straw Hat Studio.",
+  "tags": [
+    "ab-loop",
+    "adaptive-atmosphere",
+    "adaptive-quality",
+    "artwork-bloom",
+    "beat-reactive",
+    "custom-background",
+    "dark",
+    "edge-spectrum",
+    "gear-5",
+    "glass",
+    "hi-res",
+    "island",
+    "lyrics",
+    "lyrics-cinema",
+    "music-player",
+    "nika",
+    "one-piece",
+    "performance",
+    "premium",
+    "prestige",
+    "rich-edition",
+    "scenes",
+    "sleep-timer",
+    "straw-hat-studio",
+    "sun-cycle",
+    "typography",
+    "vinyl",
+    "visualizer",
+    "wave-scrubber",
+    "waveform"
+  ],
+  "previews": [],
+  "swatch": [
+    "#090D15",
+    "#192233",
+    "#9D91EC",
+    "#E5C991"
+  ],
+  "variants": [
+    {
+      "id": "liberation",
+      "name": "Afterglow",
+      "swatch": [
+        "#090D15",
+        "#192233",
+        "#9D91EC"
+      ]
+    },
+    {
+      "id": "sun-god",
+      "name": "Solar Gold",
+      "swatch": [
+        "#100F17",
+        "#2F2834",
+        "#E8B76C"
+      ]
+    },
+    {
+      "id": "storm-cloud",
+      "name": "Ocean Haze",
+      "swatch": [
+        "#08121B",
+        "#162B39",
+        "#71BDD0"
+      ]
+    },
+    {
+      "id": "dawn",
+      "name": "Dawn Rose",
+      "swatch": [
+        "#160F19",
+        "#362439",
+        "#E09BB4"
+      ]
+    },
+    {
+      "id": "nightfall",
+      "name": "Moonlit",
+      "swatch": [
+        "#080B14",
+        "#1C2438",
+        "#8796D8"
+      ]
+    },
+    {
+      "id": "haki-bloom",
+      "name": "Jade Haki",
+      "swatch": [
+        "#08130F",
+        "#172E27",
+        "#74C8A9"
+      ]
+    },
+    {
+      "id": "ember-drum",
+      "name": "Ember Drum",
+      "swatch": [
+        "#140B0D",
+        "#38202A",
+        "#F06A52"
+      ]
+    },
+    {
+      "id": "cloud-nika",
+      "name": "Cloud Nika",
+      "swatch": [
+        "#0E121B",
+        "#212939",
+        "#E6E9FF"
+      ]
+    }
+  ],
+  "updatedAt": "2026-12-09",
+  "entry": "theme.css",
+  "script": "theme.js"
+}
