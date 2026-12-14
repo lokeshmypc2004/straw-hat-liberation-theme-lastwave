@@ -1,7 +1,30 @@
 /*
- * One Piece — Gear 5 Liberation · v6 "Prestige" (LastWave theme script, API v1)
+ * One Piece — Gear 5 Liberation · v7 "Sun God" (LastWave theme script, API v1)
+ *
+ * v7: Card layout + Up-next pill (inspired by the host Now Playing panel), Artwork Ambience backdrop, floating
+ * dock + pill-nav styling, Periwinkle skin, My Looks, Automation (schedule, volume safety, stop-after), Insights,
+ * rebindable shortcuts, Interface/Accessibility/Health tabs, lyric font control.
+ *
+ * v6: a new Liberation Deck "Console" UI and premium player styling, an embedded typography
+ * system (4 pairings), Wave Scrubber seek bar, A–B loop, Hi-Res badge and more.
+ *
+ * A ground-up, performance-first rewrite.
+ *  - ONE render loop for every canvas; it runs only while audio plays, at a capped
+ *    frame rate, with cached gradients and single-path drawing. Adaptive quality
+ *    lowers the frame rate by itself if the machine cannot keep up.
+ *  - Three quality tiers (Lite / Balanced / Rich). Big surfaces are static paint;
+ *    blur is limited to the Deck, menus and the mini-player, and only above Lite.
+ *  - No page-wide style invalidation per frame: animated values live on the Deck
+ *    element or on dedicated canvases, never on <html>.
+ *  - Deck drags with transforms, wallpaper softness is a cross-fade of two stored
+ *    images (no live blur), EQ/vinyl/marquee animate with compositor-only transforms.
+ *  New: Island deck, History drawer, Sleep timer with fade-out, Edge Spectrum along
+ *  the player bar, custom accent colours, corner styles, session stats, tabbed
+ *  Straw Hat Studio, performance centre, extra hotkeys.
+ *
+ * Host executes this file as a function body; intentionally no imports/exports.
  */
-const G5_VERSION = '6.0.0';
+const G5_VERSION = '7.0.0';
 const G5_ROUTE = '/app/straw-hat-studio';
 const G5_LEGACY_ROUTE = '/app/gear5-studio';
 const G5_STATE_KEY = 'gear5_state_v5';
@@ -16,7 +39,7 @@ const G5_SKINS = [
   { id: 'storm-cloud', label: 'Ocean Haze' }, { id: 'dawn', label: 'Dawn Rose' },
   { id: 'nightfall', label: 'Moonlit' }, { id: 'haki-bloom', label: 'Jade Haki' },
   { id: 'ember-drum', label: 'Ember Drum' }, { id: 'cloud-nika', label: 'Cloud Nika' },
-  { id: 'custom', label: 'Custom' },
+  { id: 'periwinkle', label: 'Periwinkle' }, { id: 'custom', label: 'Custom' },
 ];
 const G5_MINI_LOOKS = [
   { id: 'studio', label: 'Studio' }, { id: 'vinyl', label: 'Vinyl' }, { id: 'capsule', label: 'Capsule' },
@@ -31,11 +54,11 @@ const G5_BG_PRESETS = [
   { id: 'manga-ink', label: 'Manga Ink' }, { id: 'none', label: 'Minimal' },
 ];
 const G5_DECK_MODES = [
-  { id: 'island', label: 'Island' }, { id: 'compact', label: 'Compact' }, { id: 'standard', label: 'Standard' }, { id: 'cinema', label: 'Cinema' },
+  { id: 'island', label: 'Island' }, { id: 'compact', label: 'Compact' }, { id: 'standard', label: 'Standard' }, { id: 'card', label: 'Card' }, { id: 'cinema', label: 'Cinema' },
 ];
 const G5_DECK_PRESETS = {
   island: { width: 460, height: 80 }, compact: { width: 460, height: 360 },
-  standard: { width: 580, height: 430 }, cinema: { width: 780, height: 520 },
+  standard: { width: 580, height: 430 }, card: { width: 400, height: 660 }, cinema: { width: 780, height: 520 },
 };
 const G5_TYPES = [
   { id: 'nika', label: 'Nika', note: 'Geometric display headlines with clean, neutral UI text.', fonts: ['outfit', 'inter'] },
@@ -57,16 +80,20 @@ const G5_QUALITY_LIST = Object.values(G5_QUALITY);
 const G5_FPS = [{ id: 15, label: '15' }, { id: 20, label: '20' }, { id: 30, label: '30' }, { id: 60, label: '60' }];
 const G5_SLEEP_STEPS = [0, 15, 30, 60, 90];
 const G5_TABS = [
-  { id: 'overview', label: 'Overview' }, { id: 'scenes', label: 'Scenes' }, { id: 'colour', label: 'Colour' }, { id: 'typography', label: 'Typography' },
-  { id: 'backdrop', label: 'Backdrop' }, { id: 'waves', label: 'Waves' }, { id: 'deck', label: 'Deck' },
-  { id: 'lyrics', label: 'Lyrics & Mini' }, { id: 'performance', label: 'Performance' }, { id: 'backup', label: 'Backup' },
+  { id: 'overview', label: 'Overview', group: '' },
+  { id: 'scenes', label: 'Scenes', group: 'APPEARANCE' }, { id: 'looks', label: 'My Looks' }, { id: 'colour', label: 'Colour' }, { id: 'typography', label: 'Typography' }, { id: 'interface', label: 'Interface' }, { id: 'backdrop', label: 'Backdrop' },
+  { id: 'waves', label: 'Waves', group: 'PLAYER' }, { id: 'deck', label: 'Deck' }, { id: 'lyrics', label: 'Lyrics & Mini' },
+  { id: 'automation', label: 'Automation', group: 'SMART' }, { id: 'insights', label: 'Insights' }, { id: 'shortcuts', label: 'Shortcuts' },
+  { id: 'performance', label: 'Performance', group: 'SYSTEM' }, { id: 'access', label: 'Accessibility' }, { id: 'health', label: 'Health' }, { id: 'backup', label: 'Backup' },
 ];
 const G5_RANGES = {
   glassBlur: { min: 0, max: 30, unit: 'px' }, atmosphere: { min: 0, max: 100, unit: '%' },
   backgroundOpacity: { min: 0, max: 100, unit: '%' }, backgroundBlur: { min: 0, max: 18, unit: '' },
   waveSensitivity: { min: 50, max: 180, unit: '%' }, lyricsScale: { min: 80, max: 140, unit: '%' },
+  ambientStrength: { min: 0, max: 100, unit: '%' }, volumeCap: { min: 50, max: 100, unit: '%' }, quietCap: { min: 10, max: 100, unit: '%' },
 };
 const G5_SCENES = [
+  { id: 'periwinkle-glass', label: 'Periwinkle Glass', note: 'Cool lavender · artwork ambience · big corners', s: { skin: 'periwinkle', backgroundSource: 'artwork', backgroundPreset: 'none', visualizer: 'aurora', atmosphere: 40, glow: true, waveSensitivity: 105, deckArt: 'square', radius: 'round', cardStyle: 'glass', dockStyle: 'floating' } },
   { id: 'sunrise-concert', label: 'Sunrise Concert', note: 'Gold horizon · aurora ribbons', s: { skin: 'sun-god', backgroundPreset: 'sunrise', visualizer: 'aurora', atmosphere: 70, glow: true, waveSensitivity: 110, deckArt: 'square', radius: 'soft' } },
   { id: 'midnight-studio', label: 'Midnight Studio', note: 'Moonlit blues · mirrored spectrum', s: { skin: 'nightfall', backgroundPreset: 'moonlit', visualizer: 'mirror', atmosphere: 60, glow: true, waveSensitivity: 105, deckArt: 'vinyl', radius: 'soft' } },
   { id: 'ocean-drift', label: 'Ocean Drift', note: 'Cool haze · flowing wave', s: { skin: 'storm-cloud', backgroundPreset: 'cloud-sea', visualizer: 'wave', atmosphere: 68, glow: true, waveSensitivity: 100, deckArt: 'square', radius: 'round' } },
@@ -86,7 +113,20 @@ const G5_DEFAULTS = {
   deckVisible: false, showQueue: false, deckMode: 'standard', deckArt: 'square', deckBackdrop: true, showRemaining: false,
   deck: { x: null, y: null, width: 580, height: 430 },
   miniLook: 'studio', miniLyrics: true, lyricsCinema: true, lyricsScale: 100, lastVolume: 0.7,
+  density: 'comfortable', navStyle: 'glass', dockStyle: 'floating', cardStyle: 'solid', lyricsFont: 'native', lyricsAlign: 'left',
+  contrast: 'standard', motion: 'system', solid: false, ambientStrength: 55,
+  volumeCap: 100, quietHours: false, quietFrom: 22, quietTo: 7, quietCap: 40,
+  schedule: false, schedMorning: '', schedAfternoon: '', schedEvening: '', schedNight: '', autoDeck: false, trackToast: false, keys: {},
 };
+const G5_CHOICES = { density: ['compact', 'comfortable', 'spacious'], navStyle: ['glass', 'solid', 'outline'], dockStyle: ['floating', 'flush'], cardStyle: ['glass', 'solid', 'outline'], lyricsFont: ['native', 'sans', 'display', 'serif'], lyricsAlign: ['left', 'center'], contrast: ['standard', 'high'], motion: ['system', 'reduced'] };
+const G5_KEY_IDS = ['deck', 'mini', 'lyrics', 'studio', 'drawer', 'layout', 'wave', 'prev', 'next', 'volup', 'voldown', 'mute', 'sleep', 'ab', 'copy', 'stop'];
+const g5Pick = (v, key, d) => (G5_CHOICES[key].includes(v) ? v : d);
+const g5Int = (v, min, max, d) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : d);
+function g5SanitizeKeys(raw) {
+  const out = {}; if (!raw || typeof raw !== 'object') return out; const seen = new Set();
+  for (const id of G5_KEY_IDS) { const k = raw[id]; if (typeof k === 'string' && /^([a-z0-9]|arrow(left|right|up|down)|f([1-9]|1[0-2])|[,.;'\[\]\\/=-])$/.test(k) && !seen.has(k)) { out[id] = k; seen.add(k); } }
+  return out;
+}
 
 const G5_ICONS = {
   play: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>',
@@ -138,7 +178,7 @@ function g5Sanitize(raw) {
     dynamicAccent: g5Bool(r.dynamicAccent, D.dynamicAccent), artBloom: g5Bool(r.artBloom, D.artBloom),
     beatGlow: g5Bool(r.beatGlow, D.beatGlow), glow: g5Bool(r.glow, D.glow), drift: g5Bool(r.drift, D.drift),
     glassBlur: range('glassBlur'), atmosphere: range('atmosphere'),
-    backgroundSource: r.backgroundSource === 'custom' ? 'custom' : 'preset',
+    backgroundSource: r.backgroundSource === 'custom' ? 'custom' : r.backgroundSource === 'artwork' ? 'artwork' : 'preset',
     backgroundPreset: g5Allowed(r.backgroundPreset, G5_BG_PRESETS, D.backgroundPreset),
     backgroundOpacity: range('backgroundOpacity'), backgroundBlur: range('backgroundBlur'),
     deckVisible: g5Bool(r.deckVisible, D.deckVisible), showQueue: g5Bool(r.showQueue, D.showQueue),
@@ -148,6 +188,14 @@ function g5Sanitize(raw) {
     miniLook: g5Allowed(r.miniLook, G5_MINI_LOOKS, D.miniLook), miniLyrics: g5Bool(r.miniLyrics, D.miniLyrics),
     lyricsCinema: g5Bool(r.lyricsCinema, D.lyricsCinema), lyricsScale: range('lyricsScale'),
     lastVolume: g5Clamp(r.lastVolume, 0.05, 1, D.lastVolume),
+    density: g5Pick(r.density, 'density', D.density), navStyle: g5Pick(r.navStyle, 'navStyle', D.navStyle), dockStyle: g5Pick(r.dockStyle, 'dockStyle', D.dockStyle), cardStyle: g5Pick(r.cardStyle, 'cardStyle', D.cardStyle),
+    lyricsFont: g5Pick(r.lyricsFont, 'lyricsFont', D.lyricsFont), lyricsAlign: g5Pick(r.lyricsAlign, 'lyricsAlign', D.lyricsAlign), contrast: g5Pick(r.contrast, 'contrast', D.contrast), motion: g5Pick(r.motion, 'motion', D.motion),
+    solid: g5Bool(r.solid, D.solid), ambientStrength: range('ambientStrength'),
+    volumeCap: range('volumeCap'), quietHours: g5Bool(r.quietHours, D.quietHours), quietFrom: g5Int(r.quietFrom, 0, 23, D.quietFrom), quietTo: g5Int(r.quietTo, 0, 23, D.quietTo), quietCap: range('quietCap'),
+    schedule: g5Bool(r.schedule, D.schedule),
+    schedMorning: G5_SCENES.some((x) => x.id === r.schedMorning) ? r.schedMorning : '', schedAfternoon: G5_SCENES.some((x) => x.id === r.schedAfternoon) ? r.schedAfternoon : '',
+    schedEvening: G5_SCENES.some((x) => x.id === r.schedEvening) ? r.schedEvening : '', schedNight: G5_SCENES.some((x) => x.id === r.schedNight) ? r.schedNight : '',
+    autoDeck: g5Bool(r.autoDeck, D.autoDeck), trackToast: g5Bool(r.trackToast, D.trackToast), keys: g5SanitizeKeys(r.keys),
   };
 }
 
@@ -176,7 +224,7 @@ let g5CurrentTrackId = null; let g5LastArtUrl = ''; let g5ArtToken = 0; let g5Ti
 let g5Seeking = false; let g5SeekTimer = 0; let g5Last = {};
 let g5PersistTimer = 0; let g5AutoSkinTimer = 0;
 const g5Mq = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)'); } catch (_) { return null; } })();
-const g5Reduced = () => Boolean(g5Mq?.matches);
+const g5Reduced = () => Boolean(g5Mq?.matches) || g5State.motion === 'reduced';
 const g5Perf = () => g5Root.dataset.performance === 'true';
 const g5Player = () => LastWave?.player;
 const g5Quality = () => (g5Perf() ? 'lite' : g5State.quality);
@@ -259,7 +307,9 @@ function g5ApplyRoot() {
   g5SetAttr('gear5Playing', g5Player()?.isPlaying?.() ? 'true' : 'false');
   g5SetAttr('gear5LyricsCinema', g5State.lyricsCinema ? 'on' : 'off');
   g5SetAttr('gear5LyricsSize', g5State.lyricsScale === 100 ? 'default' : 'custom');
-  g5SetAttr('gear5BackgroundPreset', g5State.backgroundPreset); g5SetAttr('gear5BgImage', hasImage ? 'on' : 'off');
+  g5SetAttr('gear5BackgroundPreset', g5State.backgroundPreset); g5SetAttr('gear5BgImage', hasImage ? 'on' : g5State.backgroundSource === 'artwork' ? 'amb' : 'off');
+  g5SetAttr('gear5Density', g5State.density); g5SetAttr('gear5Nav', g5State.navStyle); g5SetAttr('gear5Dock', g5State.dockStyle); g5SetAttr('gear5Card', g5State.cardStyle);
+  g5SetAttr('gear5LyricsFont', g5State.lyricsFont); g5SetAttr('gear5LyricsAlign', g5State.lyricsAlign); g5SetAttr('gear5Contrast', g5State.contrast); g5SetAttr('gear5Solid', g5State.solid ? 'on' : 'off');
   g5SetVar('--g5-glass-blur', `${g5State.glassBlur}px`);
   g5SetVar('--g5-atmosphere-opacity', String((g5State.atmosphere / 100) * 0.20));
   g5SetVar('--g5-scrim-top', hasImage ? String((0.94 - ratio * 0.72).toFixed(3)) : '0');
@@ -269,7 +319,7 @@ function g5ApplyRoot() {
   g5SetVar('--g5-img-soft', hasImage ? `url("${g5BgSoft || g5BgImage}")` : 'none');
   g5SetVar('--g5-lyrics-scale', String(g5State.lyricsScale / 100));
   g5SetVar('--g5-custom-primary', g5State.customPrimary); g5SetVar('--g5-custom-secondary', g5State.customSecondary);
-  g5SyncEdge(); g5EnsureMini();
+  g5ApplyAmbient(); g5SyncEdge(); g5EnsureMini();
 }
 function g5SetSkin(id, fromUser = true) {
   if (!G5_SKINS.some((s) => s.id === id)) return;
@@ -297,15 +347,15 @@ function g5SyncAutoSkinTimer() {
   if (g5AutoSkinTimer) { clearInterval(g5AutoSkinTimer); g5AutoSkinTimer = 0; }
   if (g5State.autoSkin) { g5RunAutoSkin(); g5AutoSkinTimer = setInterval(g5RunAutoSkin, 5 * 60 * 1000); }
 }
-function g5ApplyScene(id) {
+function g5ApplyScene(id, quiet = false) {
   const scene = G5_SCENES.find((x) => x.id === id); if (!scene) return;
   const next = g5Sanitize({ ...g5State, ...scene.s, autoSkin: Boolean(scene.s.autoSkin) });
   const keepCustom = g5State.backgroundSource === 'custom' && Boolean(g5BgImage);
   for (const key of Object.keys(scene.s)) g5State[key] = next[key];
-  g5State.autoSkin = Boolean(scene.s.autoSkin); if (!keepCustom) g5State.backgroundSource = 'preset';
+  g5State.autoSkin = Boolean(scene.s.autoSkin); if (!keepCustom) g5State.backgroundSource = scene.s.backgroundSource === 'artwork' ? 'artwork' : 'preset';
   g5ApplyRoot(); g5SyncAutoSkinTimer(); g5Persist(); g5StudioRefresh();
   if (g5Deck) g5ApplyDeckGeometry(); g5InvalidateColors(); g5RequestLoop();
-  g5Toast(scene.label, keepCustom ? 'Scene applied. Your custom wallpaper was kept.' : 'Scene applied.', 'success');
+  if (!quiet) g5Toast(scene.label, keepCustom ? 'Scene applied. Your custom wallpaper was kept.' : 'Scene applied.', 'success');
 }
 
 /* ───────────────────────── artwork analysis (accent + tiny backdrop) ───────────────────────── */
@@ -338,7 +388,7 @@ function g5AnalyzeArtwork(url, cb) {
   img.onload = () => {
     const res = { palette: null, tiny: '' };
     try {
-      const S = 24; const c = document.createElement('canvas'); c.width = S; c.height = S;
+      const S = 32; const c = document.createElement('canvas'); c.width = S; c.height = S;
       const ctx = c.getContext('2d', { willReadFrequently: true });
       if (ctx) { ctx.drawImage(img, 0, 0, S, S); res.palette = g5PaletteFromData(ctx.getImageData(0, 0, S, S).data); res.tiny = c.toDataURL('image/jpeg', 0.6); }
     } catch (_) { /* tainted artwork: accentColor fallback stays active */ }
@@ -348,18 +398,29 @@ function g5AnalyzeArtwork(url, cb) {
   img.onerror = () => cb({ palette: null, tiny: '' });
   img.src = url;
 }
+/* Artwork Ambience: two cross-faded layers show a tiny upscaled copy of the cover (smooth, no blur filter). */
+let g5AmbFlip = 'a'; let g5AmbTiny = '';
+function g5ApplyAmbient() {
+  const o = g5State.backgroundSource === 'artwork' && g5AmbTiny && g5Quality() !== 'lite' ? g5State.ambientStrength / 100 : 0;
+  g5SetVar('--g5-amb-oa', String(g5AmbFlip === 'a' ? o : 0)); g5SetVar('--g5-amb-ob', String(g5AmbFlip === 'b' ? o : 0));
+}
+function g5SetAmbient(tiny) {
+  if (tiny === g5AmbTiny) { g5ApplyAmbient(); return; }
+  g5AmbTiny = tiny; const next = g5AmbFlip === 'a' ? 'b' : 'a';
+  g5SetVar(next === 'a' ? '--g5-amb-a' : '--g5-amb-b', tiny ? `url("${tiny}")` : 'none'); g5AmbFlip = next; g5ApplyAmbient();
+}
 function g5ClearDynamicAccent() { g5DelVar('--g5-dynamic-primary'); g5DelVar('--g5-dynamic-secondary'); g5InvalidateColors(); }
 function g5ApplyDeckArt() { if (g5Deck) g5Deck.style.setProperty('--g5-deck-art', g5TinyArt ? `url("${g5TinyArt}")` : 'none'); }
 function g5SampleArtwork(track) {
   const url = track?.artworkUrl || ''; const accent = track?.accentColor;
-  if (!url) { g5LastArtUrl = ''; g5ArtToken++; g5TinyArt = ''; g5ApplyDeckArt(); if (!g5State.dynamicAccent || !accent) g5ClearDynamicAccent(); }
+  if (!url) { g5LastArtUrl = ''; g5ArtToken++; g5TinyArt = ''; g5ApplyDeckArt(); g5SetAmbient(''); if (!g5State.dynamicAccent || !accent) g5ClearDynamicAccent(); }
   if (g5State.dynamicAccent && accent && window.CSS?.supports?.('color', accent)) { g5SetVar('--g5-dynamic-primary', accent); g5DelVar('--g5-dynamic-secondary'); g5InvalidateColors(); }
   if (!g5State.dynamicAccent) g5ClearDynamicAccent();
   if (!url || url === g5LastArtUrl) return;
   g5LastArtUrl = url; const token = ++g5ArtToken;
   g5AnalyzeArtwork(url, (res) => {
     if (token !== g5ArtToken) return;
-    g5TinyArt = res.tiny; g5ApplyDeckArt();
+    g5TinyArt = res.tiny; g5ApplyDeckArt(); g5SetAmbient(res.tiny);
     if (g5State.dynamicAccent) {
       if (res.palette) { g5SetVar('--g5-dynamic-primary', res.palette.primary); g5SetVar('--g5-dynamic-secondary', res.palette.secondary); g5InvalidateColors(); }
       else if (!accent) g5ClearDynamicAccent();
@@ -610,6 +671,7 @@ function g5EnsureDeck() {
       </div>
       <div class="g5-volume-row"><button class="g5-icon-button g5-mute" type="button" data-action="mute" id="g5-mute" aria-label="Mute" title="Mute / unmute">${g5Icon('volume')}</button><input class="g5-volume" id="g5-volume" type="range" min="0" max="100" value="70" aria-label="Volume"></div>
     </footer>
+    <button type="button" class="g5-upnext" id="g5-upnext" data-action="play-next" title="Play the next track in the queue"><b>Up next</b><span id="g5-upnext-text">Queue is clear</span></button>
     <aside class="g5-queue-drawer" id="g5-queue-drawer" aria-label="Queue and history">
       <div class="g5-drawer-tabs"><button type="button" data-action="tab-queue" aria-pressed="true">UP NEXT</button><button type="button" data-action="tab-history" aria-pressed="false">HISTORY</button><span id="g5-queue-count">0</span></div>
       <div class="g5-queue-list" id="g5-queue-list"></div>
@@ -624,6 +686,7 @@ function g5EnsureDeck() {
 }
 function g5DeckBounds(mode) {
   if (mode === 'island') return { minW: 360, maxW: 620, minH: 70, maxH: 96 };
+  if (mode === 'card') return { minW: 360, maxW: 560, minH: 560, maxH: 780 };
   return { minW: 440, maxW: 820, minH: 340, maxH: 700 };
 }
 function g5ApplyDeckGeometry() {
@@ -687,6 +750,7 @@ function g5WireDeck(el) {
       case 'copy-track': g5CopyTrack(); break;
       case 'toggle-remaining': g5State.showRemaining = !g5State.showRemaining; g5Last.time = null; g5Persist(); g5StudioRefresh(); break;
       case 'queue': g5State.showQueue = !g5State.showQueue; el.classList.toggle('g5-show-queue', g5State.showQueue); g5Last.queueBtn = null; g5Persist(); g5StudioRefresh(); break;
+      case 'play-next': p?.playAt?.(0); break;
       case 'tab-queue': g5SetDrawer('queue'); break;
       case 'tab-history': g5SetDrawer('history'); break;
       case 'studio': LastWave?.nav?.navigate?.(G5_ROUTE); break;
@@ -772,7 +836,7 @@ function g5ShowDeck(show) {
 }
 function g5UpdateQueue(queue) {
   const root = g5Deck?.querySelector('#g5-queue-list'); if (!root) return; root.replaceChildren();
-  const list = (Array.isArray(queue) ? queue : []).slice(0, 12); g5Text(g5Deck.querySelector('#g5-queue-count'), String(list.length));
+  const list = (Array.isArray(queue) ? queue : []).slice(0, 12); g5Text(g5Deck.querySelector('#g5-queue-count'), String(list.length)); g5NextTrack = list[0] || null; g5Last.upnext = null;
   list.forEach((track, i) => {
     const b = g5Make('button', 'g5-queue-item'); b.type = 'button'; b.dataset.queueIndex = String(i);
     const n = g5Make('span', 'g5-queue-number', String(i + 1).padStart(2, '0'));
@@ -780,6 +844,14 @@ function g5UpdateQueue(queue) {
     b.append(n, info, g5Make('span', 'g5-queue-time', g5Fmt(track?.durationSec || 0))); root.append(b);
   });
   if (!list.length) root.append(g5Make('div', 'g5-queue-empty', 'Your queue is clear'));
+  g5DrawUpNext();
+}
+let g5NextTrack = null;
+function g5DrawUpNext() {
+  if (!g5Deck) return; const t = g5NextTrack;
+  if (!g5Diff('upnext', t ? `${t.title}|${t.artist}` : '')) return;
+  g5Text(g5Deck.querySelector('#g5-upnext-text'), t ? `${t.title || 'Unknown track'} — ${t.artist || 'Unknown artist'}` : 'Queue is clear');
+  g5Deck.querySelector('#g5-upnext')?.toggleAttribute('disabled', !t);
 }
 /* Every DOM write is diffed against the last value, so calling this often is cheap. */
 function g5DrawDeck() {
@@ -817,6 +889,7 @@ function g5DrawDeck() {
   if (g5Diff('shuffle', s.shuffle)) g5Deck.querySelector('[data-action="shuffle"]')?.setAttribute('aria-pressed', String(s.shuffle));
   if (g5Diff('repeat', s.repeat)) { const r = g5Deck.querySelector('[data-action="repeat"]'); if (r) { r.setAttribute('aria-pressed', String(s.repeat !== 'off')); r.dataset.repeat = String(s.repeat); r.title = `Repeat: ${s.repeat}`; } }
   if (g5Diff('queueBtn', g5State.showQueue)) g5Deck.querySelector('.g5-head-queue')?.setAttribute('aria-pressed', String(g5State.showQueue));
+  g5DrawUpNext();
   if (g5Diff('ab', `${g5AB.a}|${g5AB.b}`)) {
     const ab = g5Deck.querySelector('#g5-ab'); const st = g5AB.a == null ? 'off' : g5AB.b == null ? 'a' : 'ab';
     if (ab) { ab.dataset.ab = st; ab.setAttribute('aria-pressed', String(st !== 'off')); ab.textContent = st === 'a' ? 'A…' : 'A–B'; ab.title = st === 'off' ? 'A–B loop: set the start here' : st === 'a' ? 'A–B loop: set the end here' : `Looping ${g5Fmt(g5AB.a)} → ${g5Fmt(g5AB.b)} (click to clear)`; }
@@ -993,6 +1066,14 @@ function g5SyncEdge() {
   const want = g5EdgeWanted();
   if (want && !g5EdgeEl) { const c = document.createElement('canvas'); c.id = 'g5-edge'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); g5EdgeEl = c; g5RegisterCanvas(c, 'edge'); }
   else if (!want && g5EdgeEl) { g5UnregisterCanvas(g5EdgeEl); g5EdgeEl.remove(); g5EdgeEl = null; }
+  g5PlaceEdge();
+}
+/* The dock may float with margins: hug its real top edge instead of assuming a full-width bar. */
+function g5PlaceEdge() {
+  if (!g5EdgeEl) return; const bar = document.querySelector('[data-lw="player-bar"]'); if (!bar) return;
+  const r = bar.getBoundingClientRect(); if (r.width < 50 || r.height < 10) return;
+  const w = `${Math.round(r.width - 28)}px`, l = `${Math.round(r.left + 14)}px`, b = `${Math.round(window.innerHeight - r.top - 1)}px`;
+  if (g5EdgeEl.style.width !== w || g5EdgeEl.style.left !== l || g5EdgeEl.style.bottom !== b) { g5EdgeEl.style.width = w; g5EdgeEl.style.left = l; g5EdgeEl.style.bottom = b; const t = g5Targets.get(g5EdgeEl); if (t) t.dirty = true; }
 }
 
 /* ───────────────────────── drawing ───────────────────────── */
@@ -1089,6 +1170,286 @@ function g5RenderWave(canvas, t, mode, now, playing) {
   ctx.beginPath(); g5Curve(ctx, pts); ctx.globalAlpha = 0.95; ctx.lineWidth = Math.max(1.5, 1.7 * dpr); ctx.stroke(); ctx.globalAlpha = 1;
 }
 
+/* ═════════════════════════ v7 modules: Insights · Looks · Automation · Keys · Health ═════════════════════════ */
+const g5Esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const G5_NUMERIC = new Set(['quietFrom', 'quietTo']);
+
+/* ───────────── Listening Insights (local, per-day totals + top artists/tracks) ───────────── */
+const G5_INS_KEY = 'gear5_insights_v1';
+let g5Ins = { days: {}, artists: {}, tracks: {} }; let g5InsDirty = false; let g5InsTimer = 0; let g5InsPending = null; let g5InsTick = 0;
+try {
+  const v = g5Store?.get?.(G5_INS_KEY, null);
+  if (v && typeof v === 'object') { for (const k of ['days', 'artists', 'tracks']) if (v[k] && typeof v[k] === 'object') g5Ins[k] = v[k]; }
+} catch (_) {}
+const g5DayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function g5InsDay() { const k = g5DayKey(); return g5Ins.days[k] || (g5Ins.days[k] = { sec: 0, tracks: 0 }); }
+function g5InsAddSeconds(sec) { if (!(sec > 0) || sec > 10) return; g5InsDay().sec += sec; g5InsDirty = true; }
+function g5InsAddTrack(t) {
+  if (!t?.id) return; g5InsDay().tracks++;
+  const artist = String(t.artist || 'Unknown artist').slice(0, 80); g5Ins.artists[artist] = (g5Ins.artists[artist] || 0) + 1;
+  const key = String(t.id).slice(0, 80); const e = g5Ins.tracks[key] || (g5Ins.tracks[key] = { t: String(t.title || 'Unknown track').slice(0, 100), a: artist, n: 0 }); e.n++;
+  const days = Object.keys(g5Ins.days).sort(); while (days.length > 90) delete g5Ins.days[days.shift()];
+  const trim = (obj, limit, score) => { const ks = Object.keys(obj); if (ks.length <= limit) return; ks.sort((x, y) => score(obj[y]) - score(obj[x])).slice(limit).forEach((k) => delete obj[k]); };
+  trim(g5Ins.artists, 60, (v) => v); trim(g5Ins.tracks, 80, (v) => v.n); g5InsDirty = true;
+}
+function g5InsConfirm() { if (g5InsPending && g5IsPlaying()) { g5InsAddTrack(g5InsPending); g5InsPending = null; } }
+function g5InsFlush() { if (!g5InsDirty) return; g5InsDirty = false; try { g5Store?.set?.(G5_INS_KEY, g5Ins); } catch (_) {} }
+function g5InsClear() { g5Ins = { days: {}, artists: {}, tracks: {} }; g5InsDirty = true; g5InsFlush(); }
+function g5InsStart() { if (!g5InsTimer) g5InsTimer = setInterval(g5InsFlush, 30000); }
+function g5InsStats() {
+  const week = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = g5DayKey(d); week.push({ label: d.toLocaleDateString(undefined, { weekday: 'short' }), sec: g5Ins.days[k]?.sec || 0 }); }
+  const all = Object.values(g5Ins.days); const today = g5Ins.days[g5DayKey()] || { sec: 0, tracks: 0 };
+  return { today, week, weekSec: week.reduce((a, d) => a + d.sec, 0), allSec: all.reduce((a, d) => a + d.sec, 0), allTracks: all.reduce((a, d) => a + d.tracks, 0),
+    artists: Object.entries(g5Ins.artists).sort((a, b) => b[1] - a[1]).slice(0, 5), tracks: Object.values(g5Ins.tracks).sort((a, b) => b.n - a.n).slice(0, 5) };
+}
+function g5RenderInsights(body, force = false) {
+  if (!body) return; const s = g5InsStats(); const sig = JSON.stringify([s.today, s.week, s.allSec, s.allTracks, s.artists, s.tracks]);
+  if (!force && body._sig === sig) return; body._sig = sig;
+  const max = Math.max(60, ...s.week.map((d) => d.sec)); const maxA = Math.max(1, ...s.artists.map((a) => a[1])); const maxT = Math.max(1, ...s.tracks.map((t) => t.n));
+  const empty = '<p class="g5s-note">Nothing yet — play some music and your insights will appear here.</p>';
+  body.innerHTML = `
+    <div class="g5s-stats"><div class="g5s-stat"><small>TODAY</small><strong>${g5FmtLong(s.today.sec)}</strong></div><div class="g5s-stat"><small>LAST 7 DAYS</small><strong>${g5FmtLong(s.weekSec)}</strong></div><div class="g5s-stat"><small>ALL TIME</small><strong>${g5FmtLong(s.allSec)}</strong></div><div class="g5s-stat"><small>TRACKS PLAYED</small><strong>${s.allTracks}</strong></div></div>
+    <div class="g5s-grid2">
+      <div class="g5s-card"><h3>Last 7 days</h3><div class="g5-week">${s.week.map((d) => `<div class="g5-week-col" title="${g5Esc(d.label)} · ${Math.round(d.sec / 60)} min"><i data-h="${Math.round((d.sec / max) * 100)}"></i><span>${g5Esc(d.label)}</span></div>`).join('')}</div></div>
+      <div class="g5s-card"><h3>Top artists</h3>${s.artists.length ? s.artists.map(([n, c]) => `<div class="g5-rank"><span>${g5Esc(n)}</span><b>${c}</b><i data-w="${Math.round((c / maxA) * 100)}"></i></div>`).join('') : empty}</div>
+    </div>
+    <div class="g5s-card"><h3>Most played</h3>${s.tracks.length ? s.tracks.map((t) => `<div class="g5-rank"><span>${g5Esc(t.t)} <em>${g5Esc(t.a)}</em></span><b>${t.n}×</b><i data-w="${Math.round((t.n / maxT) * 100)}"></i></div>`).join('') : empty}</div>`;
+  body.querySelectorAll('[data-h]').forEach((el) => el.style.setProperty('--h', `${el.dataset.h}%`));
+  body.querySelectorAll('[data-w]').forEach((el) => el.style.setProperty('--w', `${el.dataset.w}%`));
+}
+
+/* ───────────── My Looks (named, saved settings bundles) ───────────── */
+const G5_LOOKS_KEY = 'gear5_looks_v1'; let g5Looks = [];
+try {
+  const v = g5Store?.get?.(G5_LOOKS_KEY, []);
+  if (Array.isArray(v)) g5Looks = v.filter((x) => x && typeof x.name === 'string' && x.settings && typeof x.settings === 'object').slice(0, 12).map((x) => ({ id: String(x.id || `look-${Math.random().toString(36).slice(2, 8)}`).slice(0, 24), name: x.name.slice(0, 32), settings: x.settings }));
+} catch (_) {}
+function g5PersistLooks() { try { g5Store?.set?.(G5_LOOKS_KEY, g5Looks); } catch (_) {} }
+function g5SaveLook(name) {
+  name = String(name || '').trim().slice(0, 32);
+  if (!name) { g5Toast('My Looks', 'Give your look a name first.', 'warning'); return false; }
+  if (g5Looks.length >= 12) { g5Toast('My Looks', 'You can keep up to 12 looks. Delete one first.', 'warning'); return false; }
+  const s = JSON.parse(JSON.stringify(g5State)); delete s.deckVisible; delete s.deck;
+  g5Looks.push({ id: `look-${Date.now().toString(36)}`, name, settings: s }); g5PersistLooks(); return true;
+}
+function g5ApplyLook(id) {
+  const look = g5Looks.find((x) => x.id === id); if (!look) return;
+  const keepDeck = g5State.deckVisible; const deckGeo = g5State.deck;
+  Object.assign(g5State, g5Sanitize({ ...look.settings, deck: deckGeo })); g5State.deckVisible = keepDeck;
+  if (g5State.backgroundSource === 'custom' && !g5BgImage) g5State.backgroundSource = 'preset';
+  g5AfterBulkChange(); g5SyncSchedule(false); g5Toast(look.name, 'Look applied.', 'success');
+}
+function g5DeleteLook(id) { g5Looks = g5Looks.filter((x) => x.id !== id); g5PersistLooks(); g5RenderLooks(); }
+function g5RenderLooks() {
+  const list = document.querySelector('#g5-looks-list'); if (!list) return;
+  if (!g5Looks.length) { list.innerHTML = '<p class="g5s-note">No saved looks yet. Set things up the way you like, name it above and save.</p>'; return; }
+  list.innerHTML = g5Looks.map((l) => {
+    const skin = G5_SKINS.find((s) => s.id === l.settings.skin)?.label || 'Custom'; const viz = G5_VISUALIZERS.find((v) => v.id === l.settings.visualizer)?.label || '';
+    return `<div class="g5-look"><span class="g5-skin-swatch swatch-${g5Esc(l.settings.skin || 'liberation')}"></span><div><strong>${g5Esc(l.name)}</strong><small>${g5Esc(skin)} · ${g5Esc(l.settings.typeface || 'nika')} · ${g5Esc(viz)}</small></div><button class="g5-action primary" data-look-apply="${g5Esc(l.id)}">Apply</button><button class="g5-icon-button" data-look-delete="${g5Esc(l.id)}" aria-label="Delete ${g5Esc(l.name)}" title="Delete">${g5Icon('close')}</button></div>`;
+  }).join('');
+}
+
+/* ───────────── Automation: scene schedule, volume safety, quiet hours, stop-after, auto-Deck ───────────── */
+const G5_PERIODS = [
+  { id: 'morning', key: 'schedMorning', label: 'Morning', range: '05:00 – 12:00' }, { id: 'afternoon', key: 'schedAfternoon', label: 'Afternoon', range: '12:00 – 17:00' },
+  { id: 'evening', key: 'schedEvening', label: 'Evening', range: '17:00 – 22:00' }, { id: 'night', key: 'schedNight', label: 'Night', range: '22:00 – 05:00' },
+];
+const g5PeriodFor = (h) => (h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : h >= 17 && h < 22 ? 'evening' : 'night');
+let g5SchedTimer = 0; let g5LastPeriod = ''; let g5StopAfter = false; let g5LastCapToast = 0; let g5WasPlaying = false; let g5PrevTrackId = null;
+function g5RunSchedule() {
+  if (!g5State.schedule) return; const p = g5PeriodFor(new Date().getHours()); if (p === g5LastPeriod) return; g5LastPeriod = p;
+  const id = g5State[G5_PERIODS.find((x) => x.id === p).key]; if (id && G5_SCENES.some((s) => s.id === id)) g5ApplyScene(id, true);
+}
+function g5SyncSchedule(applyNow) {
+  if (g5SchedTimer) { clearInterval(g5SchedTimer); g5SchedTimer = 0; }
+  if (!g5State.schedule) return;
+  g5LastPeriod = applyNow ? '' : g5PeriodFor(new Date().getHours()); g5RunSchedule(); g5SchedTimer = setInterval(g5RunSchedule, 60000);
+}
+function g5EffectiveCap() {
+  let cap = g5State.volumeCap;
+  if (g5State.quietHours) { const h = new Date().getHours(), f = g5State.quietFrom, t = g5State.quietTo; const inRange = f === t ? false : f < t ? h >= f && h < t : h >= f || h < t; if (inRange) cap = Math.min(cap, g5State.quietCap); }
+  return cap;
+}
+function g5EnforceVolume() {
+  const cap = g5EffectiveCap(); if (cap >= 100) return; const p = g5Player(); const v = Number(p?.getVolume?.() ?? 0);
+  if (v > cap / 100 + 0.005) { p?.setVolume?.(cap / 100); g5Last.vol = null; const now = Date.now(); if (now - g5LastCapToast > 60000) { g5LastCapToast = now; g5Toast('Volume limit', `Limited to ${cap}% (Studio → Automation).`, 'info'); } }
+}
+function g5ToggleStopAfter() { g5StopAfter = !g5StopAfter; if (g5StopAfter) { try { g5PrevTrackId = g5Player()?.getCurrentTrack?.()?.id ?? null; } catch (_) {} } g5Toast('Stop after this track', g5StopAfter ? 'Playback will pause when the next track starts.' : 'Cancelled.', 'info'); g5StudioStopRefresh(); }
+function g5StudioStopRefresh() { const b = document.querySelector('#g5-stop-after'); if (b) { b.setAttribute('aria-pressed', String(g5StopAfter)); b.textContent = g5StopAfter ? 'Will stop after this track (click to cancel)' : 'Stop after this track'; } }
+function g5AfterTrack(track) {
+  g5InsPending = track?.id ? track : null; g5InsConfirm();
+  if (g5State.trackToast && track?.title) g5Toast('Now playing', [track.title, track.artist].filter(Boolean).join(' — '), 'info');
+  if (g5StopAfter && track?.id !== g5PrevTrackId) { g5StopAfter = false; if (g5IsPlaying()) g5Player()?.togglePlay?.(); g5Toast('Stop after this track', 'Playback paused.', 'info'); g5StudioStopRefresh(); }
+  g5PrevTrackId = track?.id ?? null;
+}
+function g5AfterPlayState() {
+  const playing = g5IsPlaying();
+  if (playing && !g5WasPlaying && g5State.autoDeck && !g5State.deckVisible && !document.querySelector('[data-lw="mini-player"]')) g5ShowDeck(true);
+  g5WasPlaying = playing; g5InsConfirm();
+}
+function g5CleanupExtras() {
+  g5InsFlush(); if (g5InsTimer) { clearInterval(g5InsTimer); g5InsTimer = 0; }
+  if (g5SchedTimer) { clearInterval(g5SchedTimer); g5SchedTimer = 0; }
+}
+
+/* ───────────── Rebindable shortcuts ───────────── */
+const G5_KEY_ACTIONS = [
+  { id: 'deck', label: 'Open / close the Liberation Deck', def: 'g' }, { id: 'mini', label: 'Open the mini-player (closes the Deck)', def: 'n' },
+  { id: 'lyrics', label: 'Open synchronized lyrics', def: 'l' }, { id: 'studio', label: 'Open Straw Hat Studio', def: 's' },
+  { id: 'drawer', label: 'Toggle the Deck drawer', def: 'q', needsDeck: true }, { id: 'layout', label: 'Cycle the Deck layout', def: 'b', needsDeck: true },
+  { id: 'wave', label: 'Cycle the wave mode', def: 'v' }, { id: 'prev', label: 'Previous track', def: 'arrowleft' }, { id: 'next', label: 'Next track', def: 'arrowright' },
+  { id: 'volup', label: 'Volume up', def: 'arrowup' }, { id: 'voldown', label: 'Volume down', def: 'arrowdown' }, { id: 'mute', label: 'Mute / unmute', def: 'm' },
+  { id: 'sleep', label: 'Cycle the sleep timer', def: 'z' }, { id: 'ab', label: 'A–B loop: set start / set end / clear', def: 'a', needsDeck: true },
+  { id: 'copy', label: 'Copy “Title — Artist”', def: 'c' }, { id: 'stop', label: 'Stop after this track', def: 'x' },
+];
+const g5KeyFor = (id) => g5State.keys?.[id] || G5_KEY_ACTIONS.find((a) => a.id === id)?.def;
+const g5KeyLabel = (k) => ({ arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓' }[k] || String(k).toUpperCase());
+let g5KeyCapture = null;
+function g5RunKeyAction(id) {
+  const p = g5Player();
+  switch (id) {
+    case 'deck': g5ShowDeck(!g5State.deckVisible); break;
+    case 'mini': g5OpenMini(); break;
+    case 'lyrics': g5State.lyricsCinema = true; g5ApplyRoot(); g5Persist(); LastWave?.nav?.navigate?.('/now-playing'); break;
+    case 'studio': LastWave?.nav?.navigate?.(G5_ROUTE); break;
+    case 'drawer': g5State.showQueue = !g5State.showQueue; g5Deck?.classList.toggle('g5-show-queue', g5State.showQueue); g5Last.queueBtn = null; g5Persist(); g5StudioRefresh(); g5DrawDeck(); break;
+    case 'layout': g5CycleDeckMode(); break;
+    case 'wave': g5CycleVisualizer(); break;
+    case 'prev': p?.previous?.(); break;
+    case 'next': p?.next?.(); break;
+    case 'volup': g5AdjustVolume(0.05); break;
+    case 'voldown': g5AdjustVolume(-0.05); break;
+    case 'mute': g5ToggleMute(); g5DrawDeck(); break;
+    case 'sleep': g5CycleSleep(); break;
+    case 'ab': g5CycleAB(); break;
+    case 'copy': g5CopyTrack(); break;
+    case 'stop': g5ToggleStopAfter(); break;
+  }
+}
+const G5_KEY_OK = /^([a-z0-9]|arrow(left|right|up|down)|f([1-9]|1[0-2])|[,.;'\[\]\\/=-])$/;
+function g5HandleKey(ev) {
+  if (g5KeyCapture) {
+    ev.preventDefault(); const id = g5KeyCapture; const k = ev.key.toLowerCase();
+    if (['alt', 'shift', 'control', 'meta'].includes(k)) return;
+    g5KeyCapture = null;
+    if (ev.key === 'Escape') { g5StudioKeysRefresh(); return; }
+    if (!G5_KEY_OK.test(k)) { g5Toast('Shortcut', 'That key cannot be used.', 'warning'); g5StudioKeysRefresh(); return; }
+    const clash = G5_KEY_ACTIONS.find((a) => a.id !== id && g5KeyFor(a.id) === k);
+    if (clash) { g5Toast('Shortcut', `Already used by “${clash.label}”.`, 'warning'); g5StudioKeysRefresh(); return; }
+    g5State.keys = { ...g5State.keys, [id]: k }; g5Persist(); g5StudioKeysRefresh(); return;
+  }
+  if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+  const a = document.activeElement;
+  if (a && ((a.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'color'].includes(a.type)) || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) return;
+  const k = ev.key.toLowerCase(); const act = G5_KEY_ACTIONS.find((x) => g5KeyFor(x.id) === k); if (!act) return;
+  if (act.needsDeck && !g5Deck) return;
+  ev.preventDefault(); g5RunKeyAction(act.id);
+}
+function g5StudioKeysRefresh() {
+  const list = document.querySelector('#g5-keys-list'); if (!list) return;
+  list.innerHTML = G5_KEY_ACTIONS.map((a) => `<div class="g5-shortcut-row"><span>${g5Esc(a.label)}</span><button type="button" class="g5-key-btn" data-key-action="${a.id}" aria-pressed="${g5KeyCapture === a.id}"><kbd>Alt</kbd><b>+</b><kbd>${g5KeyCapture === a.id ? 'press a key…' : g5Esc(g5KeyLabel(g5KeyFor(a.id)))}</kbd></button></div>`).join('');
+}
+
+/* ───────────── Health / diagnostics ───────────── */
+function g5Diagnostics() {
+  const hooks = ['app-shell', 'title-bar', 'sidebar', 'main-stage', 'player-bar', 'now-playing', 'lyrics-view', 'mini-player', 'context-menu', 'queue-panel'].map((n) => ({ name: n, found: Boolean(document.querySelector(`[data-lw="${n}"]`)) }));
+  const P = LastWave?.player; const api = [
+    ['player.getCurrentTrack', typeof P?.getCurrentTrack], ['player.onSpectrum', typeof P?.onSpectrum], ['player.seek', typeof P?.seek], ['player.setVolume', typeof P?.setVolume], ['player.getQueue', typeof P?.getQueue],
+    ['events.on', typeof LastWave?.events?.on], ['library.toggleLike', typeof LastWave?.library?.toggleLike], ['nav.navigate', typeof LastWave?.nav?.navigate], ['window.toggleMiniPlayer', typeof LastWave?.window?.toggleMiniPlayer],
+    ['ui.registerCustomApp', typeof LastWave?.ui?.registerCustomApp], ['ui.registerPlayerBarControl', typeof LastWave?.ui?.registerPlayerBarControl], ['storage', typeof LastWave?.storage],
+  ].map(([name, t]) => ({ name, ok: t === 'function' }));
+  const fonts = [...g5FontState.entries()].filter(([, v]) => v && v !== 'pending').map(([k]) => k);
+  const info = [['Version', G5_VERSION], ['Quality (effective)', g5Quality()], ['Typography', g5State.typeface], ['Fonts loaded', fonts.join(', ') || 'none'], ['Wallpaper stored', `${Math.round((g5BgImage.length || 0) / 1024)} KB`], ['Insights stored', `${Math.round(JSON.stringify(g5Ins).length / 1024)} KB`], ['Saved looks', String(g5Looks.length)],
+    ['Visualizer cap', `${Math.min(g5State.vizFps, g5AdaptCap)} fps`], ['Reduced motion', g5Reduced() ? 'yes' : 'no'], ['FontFace API', typeof FontFace === 'undefined' ? 'unavailable' : 'available'], ['Screen', `${window.innerWidth}×${window.innerHeight} @${window.devicePixelRatio || 1}x`], ['User agent', (navigator.userAgent || '').slice(0, 120)]];
+  return { hooks, api, info };
+}
+function g5DiagText() {
+  const d = g5Diagnostics();
+  return ['Gear 5 Liberation — diagnostics', ...d.info.map(([k, v]) => `${k}: ${v}`), '', 'Host elements on this page:', ...d.hooks.map((h) => `  ${h.found ? '✓' : '–'} ${h.name}`), '', 'API:', ...d.api.map((a) => `  ${a.ok ? '✓' : '✗'} ${a.name}`)].join('\n');
+}
+function g5CopyDiagnostics() { const text = g5DiagText(); try { navigator.clipboard?.writeText?.(text)?.then(() => g5Toast('Diagnostics', 'Report copied to the clipboard.', 'success'), () => g5Toast('Diagnostics', 'Clipboard access was blocked.', 'warning')); } catch (_) { g5Toast('Diagnostics', 'Clipboard access was blocked.', 'warning'); } }
+function g5RenderHealth(body) {
+  if (!body) return; const d = g5Diagnostics();
+  body.innerHTML = `<div class="g5s-grid2"><div class="g5s-card"><h3>LastWave API</h3>${d.api.map((a) => `<div class="g5-health-row"><span>${g5Esc(a.name)}</span><b class="${a.ok ? 'is-ok' : 'is-bad'}">${a.ok ? 'available' : 'missing'}</b></div>`).join('')}</div>
+    <div class="g5s-card"><h3>Host elements on this page</h3>${d.hooks.map((h) => `<div class="g5-health-row"><span>${g5Esc(h.name)}</span><b class="${h.found ? 'is-ok' : ''}">${h.found ? 'found' : 'not on this page'}</b></div>`).join('')}<p class="g5s-note">“Not on this page” is normal for elements that only exist on other screens (for example the mini-player or lyrics).</p></div></div>
+    <div class="g5s-card"><h3>Environment</h3>${d.info.map(([k, v]) => `<div class="g5-health-row"><span>${g5Esc(k)}</span><b>${g5Esc(v)}</b></div>`).join('')}</div>`;
+}
+
+/* ───────────── Studio glue: new panels, generic setters, refresh ───────────── */
+function g5SetGeneric(key, value) {
+  if (!(key in G5_DEFAULTS)) return;
+  const next = g5Sanitize({ ...g5State, [key]: G5_NUMERIC.has(key) ? Number(value) : value }); g5State[key] = next[key];
+  g5Persist(); g5ApplyRoot(); g5StudioRefresh(); g5RequestLoop();
+  if (key === 'motion') g5OnMotionOrPerf(); if (key.startsWith('sched')) g5SyncSchedule(true);
+}
+const g5SetButtons = (key, pairs) => pairs.map(([v, l]) => `<button type="button" class="g5-option" data-set="${key}:${v}" aria-pressed="false">${l}</button>`).join('');
+const g5Field = (label, inner) => `<div class="g5s-field"><span>${label}</span><div class="g5-option-row">${inner}</div></div>`;
+const g5SceneOptions = (sel) => `<option value="">— none —</option>${G5_SCENES.map((s) => `<option value="${s.id}">${s.label}</option>`).join('')}`;
+const g5HourOptions = () => Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, '0')}:00</option>`).join('');
+function g5NavHtml() {
+  let out = '<nav class="g5s-tabs" role="tablist" aria-label="Studio sections">';
+  for (const t of G5_TABS) { if (t.group) out += `<span class="g5s-group">${t.group}</span>`; out += `<button type="button" role="tab" class="g5s-tab" data-tab="${t.id}" aria-selected="${t.id === g5StudioTab}">${t.label}</button>`; }
+  return `${out}</nav>`;
+}
+function g5StudioNewPanels(panel) {
+  return [
+    panel('looks', `<div class="g5s-card"><h3>My Looks</h3><p>Save your current colours, typography, backdrop preset, Deck and wave settings as a named Look, then switch between Looks in one tap. Up to 12 are kept on this device. Wallpaper images are not part of a Look.</p>
+      <div class="g5s-row"><input class="g5-text-input" id="g5-look-name" type="text" maxlength="32" placeholder="Name this look, e.g. Late-night focus" aria-label="Look name"><button class="g5-action primary" data-action="save-look">Save current look</button></div><div id="g5-looks-list" class="g5-looks"></div></div>`),
+    panel('interface', `<div class="g5s-card"><h3>Interface</h3><p>Shape how LastWave itself looks and feels.</p>
+      ${g5Field('Density', g5SetButtons('density', [['compact', 'Compact'], ['comfortable', 'Comfortable'], ['spacious', 'Spacious']]))}
+      ${g5Field('Navigation style', g5SetButtons('navStyle', [['glass', 'Glass'], ['solid', 'Solid'], ['outline', 'Outline']]))}
+      ${g5Field('Player dock', g5SetButtons('dockStyle', [['floating', 'Floating'], ['flush', 'Flush']]))}
+      ${g5Field('Card style', g5SetButtons('cardStyle', [['solid', 'Solid'], ['glass', 'Glass'], ['outline', 'Outline']]))}
+      ${g5Field('Corner style', g5OptionsHtml('radius', G5_RADII))}</div>`),
+    panel('automation', `<div class="g5s-card"><h3>Scene schedule</h3><p>Switch Scenes automatically through the day. Pick a Scene for each part of the day; leave it empty to keep what you have.</p>
+      ${g5ToggleHtml('schedule', 'Enable scene schedule', 'Applies the matching Scene when a period begins (and once when you turn this on).')}
+      <div class="g5s-sched">${G5_PERIODS.map((p) => `<label><span>${p.label}<small>${p.range}</small></span><select class="g5-select" data-select="${p.key}">${g5SceneOptions()}</select></label>`).join('')}</div></div>
+      <div class="g5s-grid2"><div class="g5s-card"><h3>Hearing safety</h3><p>A hard ceiling for the player volume, checked about once a second.</p>${g5RangeHtml('volumeCap', 'Maximum volume')}
+        ${g5ToggleHtml('quietHours', 'Quiet hours', 'A lower ceiling during the hours below.')}<div class="g5s-sched"><label><span>From</span><select class="g5-select" data-select="quietFrom">${g5HourOptions()}</select></label><label><span>Until</span><select class="g5-select" data-select="quietTo">${g5HourOptions()}</select></label></div>${g5RangeHtml('quietCap', 'Quiet-hours maximum')}</div>
+      <div class="g5s-card"><h3>Behaviour</h3>${g5ToggleHtml('autoDeck', 'Open the Deck when playback starts', 'Not used while a mini-player is open.')}${g5ToggleHtml('trackToast', 'Show a “Now playing” toast on every track', 'A small notification with title and artist.')}
+        <div class="g5-studio-actions"><button class="g5-action" data-action="stop-after" id="g5-stop-after" aria-pressed="false">Stop after this track</button></div></div></div>`),
+    panel('insights', `<div id="g5-ins-body"></div><div class="g5-studio-actions"><button class="g5-action g5-danger" data-action="clear-insights" data-label="Clear insights">Clear insights</button></div><p class="g5s-note">Insights are stored only on this device (per-day totals, artist and track counts — never lyrics, files or listening history timestamps).</p>`),
+    panel('shortcuts', `<div class="g5s-card"><h3>Shortcuts</h3><p>Click a key, then press the new one. Shortcuts always use <kbd>Alt</kbd> and are ignored while you type. Esc cancels.</p><div id="g5-keys-list"></div><div class="g5-studio-actions"><button class="g5-action" data-action="reset-keys">Reset to defaults</button></div></div>`),
+    panel('access', `<div class="g5s-card"><h3>Accessibility</h3><p>Make the interface easier on the eyes and the system.</p>
+      ${g5Field('Contrast', g5SetButtons('contrast', [['standard', 'Standard'], ['high', 'High contrast']]))}
+      ${g5Field('Motion', g5SetButtons('motion', [['system', 'Follow system'], ['reduced', 'Always reduced']]))}
+      ${g5ToggleHtml('solid', 'Reduce transparency', 'Turns off every blur and uses solid surfaces. Also the cheapest option for older GPUs.')}</div>`),
+    panel('health', `<div id="g5-health-body"></div><div class="g5-studio-actions"><button class="g5-action primary" data-action="copy-diagnostics">${g5Icon('copy')} Copy diagnostics report</button></div>`),
+  ].join('');
+}
+function g5StudioExtraClick(t, root) {
+  let el;
+  if ((el = t.closest('[data-set]'))) { const i = el.dataset.set.indexOf(':'); g5SetGeneric(el.dataset.set.slice(0, i), el.dataset.set.slice(i + 1)); return true; }
+  if ((el = t.closest('[data-bg-preset]')) && el.dataset.bgPreset === '__artwork__') { g5State.backgroundSource = 'artwork'; g5Persist(); g5ApplyRoot(); g5StudioRefresh(); return true; }
+  if ((el = t.closest('[data-look-apply]'))) { g5ApplyLook(el.dataset.lookApply); return true; }
+  if ((el = t.closest('[data-look-delete]'))) { g5DeleteLook(el.dataset.lookDelete); return true; }
+  if ((el = t.closest('[data-key-action]'))) { g5KeyCapture = g5KeyCapture === el.dataset.keyAction ? null : el.dataset.keyAction; g5StudioKeysRefresh(); return true; }
+  const action = t.closest('[data-action]'); if (!action) return false;
+  switch (action.dataset.action) {
+    case 'save-look': { const input = root.querySelector('#g5-look-name'); if (g5SaveLook(input?.value)) { if (input) input.value = ''; g5Toast('My Looks', 'Look saved.', 'success'); g5RenderLooks(); } return true; }
+    case 'reset-keys': g5State.keys = {}; g5KeyCapture = null; g5Persist(); g5StudioKeysRefresh(); g5Toast('Shortcuts', 'Reset to defaults.', 'success'); return true;
+    case 'stop-after': g5ToggleStopAfter(); return true;
+    case 'copy-diagnostics': g5CopyDiagnostics(); return true;
+    case 'clear-insights':
+      if (action.dataset.confirm !== 'true') { action.dataset.confirm = 'true'; action.textContent = 'Click again to confirm'; setTimeout(() => { if (action.isConnected) { delete action.dataset.confirm; action.textContent = action.dataset.label; } }, 3500); return true; }
+      delete action.dataset.confirm; action.textContent = action.dataset.label; g5InsClear(); g5RenderInsights(root.querySelector('#g5-ins-body'), true); g5Toast('Insights', 'Cleared.', 'success'); return true;
+  }
+  return false;
+}
+function g5StudioExtraChange(ev) { const sel = ev.target.closest?.('[data-select]'); if (!sel) return false; g5SetGeneric(sel.dataset.select, sel.value); return true; }
+function g5StudioExtraRefresh(root) {
+  root.querySelectorAll('[data-set]').forEach((b) => { const i = b.dataset.set.indexOf(':'); b.setAttribute('aria-pressed', String(String(g5State[b.dataset.set.slice(0, i)]) === b.dataset.set.slice(i + 1))); });
+  root.querySelectorAll('[data-select]').forEach((sel) => { if (document.activeElement !== sel) sel.value = String(g5State[sel.dataset.select]); });
+  g5StudioStopRefresh();
+}
+function g5StudioTabEnter(id) {
+  const root = document.querySelector('.g5-studio'); if (!root) return;
+  if (id === 'insights') g5RenderInsights(root.querySelector('#g5-ins-body'), true);
+  if (id === 'health') g5RenderHealth(root.querySelector('#g5-health-body'));
+  if (id === 'looks') g5RenderLooks(); if (id === 'shortcuts') g5StudioKeysRefresh();
+}
+function g5StudioTick(root) { if (g5StudioTab === 'insights' && ++g5InsTick % 5 === 0) g5RenderInsights(root.querySelector('#g5-ins-body')); }
+
 /* ───────────────────────── Straw Hat Studio (tabbed) ───────────────────────── */
 let g5StudioTab = 'overview';
 const g5ToggleHtml = (key, title, desc) => `<div class="g5-setting-line"><span><strong>${title}</strong><small>${desc}</small></span><input class="g5-switch" type="checkbox" data-setting="${key}" aria-label="${title}"></div>`;
@@ -1118,7 +1479,7 @@ function g5StudioPerfRefresh() {
 function g5StudioStats() {
   const root = document.querySelector('.g5-studio'); if (!root || document.hidden) return;
   g5Text(root.querySelector('#g5-st-time'), g5FmtLong(g5Session.seconds)); g5Text(root.querySelector('#g5-st-tracks'), String(g5Session.tracks));
-  g5StudioPerfRefresh(); g5StudioSleepRefresh();
+  g5StudioPerfRefresh(); g5StudioSleepRefresh(); g5StudioTick(root);
 }
 function g5StudioRefresh() {
   const root = document.querySelector('.g5-studio'); if (!root) return;
@@ -1127,7 +1488,7 @@ function g5StudioRefresh() {
   press('[data-deck-mode]', 'deckMode', g5State.deckMode); press('[data-deck-art]', 'deckArt', g5State.deckArt); press('[data-radius]', 'radius', g5State.radius);
   press('[data-type]', 'type', g5State.typeface); press('[data-fps]', 'fps', g5State.vizFps); press('[data-quality]', 'quality', g5State.quality);
   const customActive = g5State.backgroundSource === 'custom' && Boolean(g5BgImage);
-  press('[data-bg-preset]', 'bgPreset', customActive ? '__custom__' : g5State.backgroundPreset);
+  press('[data-bg-preset]', 'bgPreset', customActive ? '__custom__' : g5State.backgroundSource === 'artwork' ? '__artwork__' : g5State.backgroundPreset);
   root.querySelectorAll('[data-setting]').forEach((i) => { i.checked = Boolean(g5State[i.dataset.setting]); });
   root.querySelectorAll('[data-setting-range]').forEach((input) => {
     const key = input.dataset.settingRange; const spec = G5_RANGES[key];
@@ -1140,9 +1501,9 @@ function g5StudioRefresh() {
   const preview = root.querySelector('#g5-background-preview');
   if (preview) { preview.style.setProperty('--g5-preview-image', customActive ? `url("${g5BgImage}")` : 'none'); preview.dataset.hasImage = customActive ? 'true' : 'false'; preview.dataset.preset = g5State.backgroundPreset; }
   const useBtn = root.querySelector('[data-action="use-custom"]'); if (useBtn) useBtn.hidden = !(g5BgImage && !customActive);
-  const name = root.querySelector('#g5-background-name'); if (name) name.textContent = customActive ? 'Your custom image' : `Built-in atmosphere · ${G5_BG_PRESETS.find((p) => p.id === g5State.backgroundPreset)?.label || 'Cloud Sea'}`;
+  const name = root.querySelector('#g5-background-name'); if (name) name.textContent = customActive ? 'Your custom image' : g5State.backgroundSource === 'artwork' ? 'Artwork ambience · follows the current cover' : `Built-in atmosphere · ${G5_BG_PRESETS.find((p) => p.id === g5State.backgroundPreset)?.label || 'Cloud Sea'}`;
   root.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === g5StudioTab)));
-  g5StudioNow(); g5StudioStats();
+  g5StudioExtraRefresh(root); g5StudioNow(); g5StudioStats();
 }
 function g5StudioSetTab(id) {
   const root = document.querySelector('.g5-studio'); if (!root || !G5_TABS.some((t) => t.id === id)) return;
@@ -1150,6 +1511,7 @@ function g5StudioSetTab(id) {
   root.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== id; });
   root.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
   if (id === 'typography') g5LoadAllFonts();
+  g5StudioTabEnter(id);
   g5MarkCanvasesDirty(); g5RequestLoop(); g5StudioStats();
 }
 function g5ExportSettings() { return JSON.stringify({ app: 'gear5-liberation', version: G5_VERSION, settings: g5State }, null, 2); }
@@ -1181,10 +1543,10 @@ function g5MountStudio(container) {
       <div class="g5-hero-now" id="g5-hero-now"><img alt="" hidden><div><small>NOW PLAYING</small><strong>Nothing playing</strong><span>Pick a track to begin</span></div></div>
     </header>
     <div class="g5s-layout">
-      <nav class="g5s-tabs" role="tablist" aria-label="Studio sections">${G5_TABS.map((t) => `<button type="button" role="tab" class="g5s-tab" data-tab="${t.id}" aria-selected="${t.id === g5StudioTab}">${t.label}</button>`).join('')}</nav>
+      ${g5NavHtml()}
       <div class="g5s-body">
       ${panel('overview', `
-        <div class="g5s-hero"><div><span class="g5s-kicker">PRESTIGE EDITION · RICH & FAST</span><h2>Your sound, your atmosphere.</h2><p>Pick a Scene, tune colour and backdrop, watch the music move, and keep everything smooth with three quality tiers.</p>
+        <div class="g5s-hero"><div><span class="g5s-kicker">SUN GOD EDITION · RICH & FAST</span><h2>Your sound, your atmosphere.</h2><p>Pick a Scene, tune colour and backdrop, watch the music move, and keep everything smooth with three quality tiers.</p>
           <div class="g5-studio-actions"><button class="g5-action primary" data-action="show-deck">${g5Icon('deck')} Launch Liberation Deck</button><button class="g5-action" data-action="mini-player">${g5Icon('miniPlayer')} Mini-player</button><button class="g5-action" data-action="open-lyrics">${g5Icon('lyrics')} Lyrics Cinema</button></div></div>
           <div class="g5-hero-orbit" aria-hidden="true"><div class="g5-hero-orbit-core"></div><span></span><i></i></div></div>
         <div class="g5s-stats">
@@ -1194,7 +1556,7 @@ function g5MountStudio(container) {
           <div class="g5s-stat"><small>SLEEP TIMER</small><strong id="g5-sleep-label">Off</strong></div>
         </div>
         <div class="g5s-grid2">
-          <div class="g5s-card"><h3>Sleep timer</h3><p>Fade out and pause after a set time.</p><div class="g5-option-row">${G5_SLEEP_STEPS.map((m) => `<button type="button" class="g5-option" data-sleep="${m}" aria-pressed="false">${m ? `${m} min` : 'Off'}</button>`).join('')}</div></div>
+          <div class="g5s-card"><h3>Sleep timer</h3><p>Fade out and pause after a set time, or stop after the current track.</p><div class="g5-option-row">${G5_SLEEP_STEPS.map((m) => `<button type="button" class="g5-option" data-sleep="${m}" aria-pressed="false">${m ? `${m} min` : 'Off'}</button>`).join('')}</div><div class="g5-studio-actions"><button class="g5-action" data-action="stop-after" id="g5-stop-after" aria-pressed="false">Stop after this track</button></div></div>
           <div class="g5s-card"><h3>Quick switches</h3>${g5ToggleHtml('edgeSpectrum', 'Edge Spectrum', 'A thin live spectrum above the player bar.')}${g5ToggleHtml('artBloom', 'Artwork bloom', 'Soft accent glow from the current cover.')}${g5ToggleHtml('dynamicAccent', 'Artwork accent', 'Take the accent colour from the album art.')}</div>
         </div>`)}
       ${panel('scenes', `<div class="g5s-card"><h3>Scenes</h3><p>A Scene sets skin, backdrop, wave mode and corner style together. Your own wallpaper is never replaced.</p><div class="g5-scene-grid">${G5_SCENES.map((s) => `<button type="button" class="g5-scene scene-${s.id}" data-scene="${s.id}"><span class="g5-scene-art"></span><strong>${s.label}</strong><small>${s.note}</small></button>`).join('')}</div></div>`)}
@@ -1204,17 +1566,18 @@ function g5MountStudio(container) {
           <div id="g5-custom-colours" class="g5s-colours" hidden><label>Primary <input type="color" data-color="customPrimary"></label><label>Secondary <input type="color" data-color="customSecondary"></label></div>
           ${g5ToggleHtml('autoSkin', 'Sun Cycle', 'Dawn Rose, Ocean Haze, Solar Gold, Afterglow, then Moonlit through the day.')}
           ${g5ToggleHtml('glow', 'Ambient edge lighting', 'A soft light on the Deck and cards.')}</div>
-        <div class="g5s-card"><h3>Corner style</h3><p>How rounded every card, button and panel feels.</p><div class="g5-option-row">${g5OptionsHtml('radius', G5_RADII)}</div></div>`)}
+`)}
       ${panel('typography', `
         <div class="g5s-card"><h3>Typography</h3><p>Choose the type system for the Deck, Studio and headings. Fonts are embedded in the theme (nothing is downloaded) and decoded only when selected. Glyphs a font lacks, such as Tamil or CJK, fall back to your system font.</p>
           <div class="g5-type-grid">${G5_TYPES.map((t) => `<button type="button" class="g5-type-card" data-type="${t.id}" aria-pressed="false"><span class="g5-type-spec spec-${t.id}"><b>Liberation Deck</b><i>Now playing · Artist — Album</i><em>0:42 · 3:20 · 24-bit / 96 kHz</em></span><strong>${t.label}</strong><small>${t.note}</small></button>`).join('')}</div></div>
         <div class="g5s-card"><h3>Font credits</h3><p>Outfit, Inter, Playfair Display and Space Grotesk are open fonts licensed under the SIL Open Font License 1.1. They are embedded as Latin subsets with renamed internal family names, as the licence requires for modified versions. The full notices ship in <code>FONTS-OFL.txt</code>.</p></div>`)}
+      ${g5StudioNewPanels(panel)}
       ${panel('backdrop', `
         <div class="g5s-card"><h3>Backdrop</h3><p>Choose a built-in atmosphere or add your own wallpaper (drop an image on the preview). Images are resized on this device and saved locally; softness cross-fades a pre-blurred copy, so it costs nothing at runtime.</p>
           <div id="g5-background-preview" class="g5-background-preview" data-preset="cloud-sea" data-has-image="false"><div class="g5-background-preview-content"><span class="g5-background-preview-eyebrow">STRAW HAT BACKDROP</span><strong>Set the scene</strong><small id="g5-background-name">Built-in atmosphere · Cloud Sea</small></div></div>
-          <div class="g5-option-row">${g5OptionsHtml('bg-preset', G5_BG_PRESETS)}</div>
+          <div class="g5-option-row">${g5OptionsHtml('bg-preset', G5_BG_PRESETS)}<button type="button" class="g5-option" data-bg-preset="__artwork__" aria-pressed="false">Artwork ambience</button></div>
           <div class="g5-background-actions"><label class="g5-action primary g5-upload-button">${g5Icon('image')} Choose image<input id="g5-background-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></label><button class="g5-action" data-action="use-custom" hidden>Use my image</button><button class="g5-action" data-action="clear-background">Reset background</button></div>
-          <div class="g5-bg-ranges">${g5RangeHtml('backgroundOpacity', 'Image visibility')}${g5RangeHtml('backgroundBlur', 'Background softness')}</div></div>
+          <div class="g5-bg-ranges">${g5RangeHtml('backgroundOpacity', 'Image visibility')}${g5RangeHtml('backgroundBlur', 'Background softness')}${g5RangeHtml('ambientStrength', 'Artwork ambience strength')}</div></div>
         <div class="g5s-card">${g5ToggleHtml('drift', 'Slow atmosphere drift', 'A barely-there drift of light. Rich quality only; paused for reduced motion.')}${g5ToggleHtml('artBloom', 'Artwork bloom', 'Soft accent glow from the current cover.')}${g5RangeHtml('atmosphere', 'Ambient texture')}</div>`)}
       ${panel('waves', `
         <div class="g5s-card"><h3>Live Wave Studio</h3><p>Every mode reads LastWave's real 48-band spectrum. The loop only runs while music plays.</p>
@@ -1230,6 +1593,7 @@ function g5MountStudio(container) {
         <div class="g5s-card"><h3>Lyrics Cinema</h3><p>Cinematic styling for LastWave's native synchronized lyrics. Timing and lyric data stay owned by LastWave.</p>
           <div class="g5-lyrics-preview"><span class="g5-lyrics-muted">Let the music carry you</span><strong>♪ Active lyric line</strong><span class="g5-lyrics-muted">Follow the next line</span></div>
           ${g5ToggleHtml('lyricsCinema', 'Lyrics Cinema styling', 'Spacious lyrics that spotlight the active line.')}${g5RangeHtml('lyricsScale', 'Lyric size (best effort)')}
+          ${g5Field('Lyric font', g5SetButtons('lyricsFont', [['native', 'Native'], ['sans', 'Clean sans'], ['display', 'Display'], ['serif', 'Serif']]))}${g5Field('Lyric alignment', g5SetButtons('lyricsAlign', [['left', 'Left'], ['center', 'Centered']]))}
           <button class="g5-action primary" data-action="open-lyrics">${g5Icon('lyrics')} Open synchronized lyrics</button></div>
         <div class="g5s-card"><h3>Mini-player</h3><p>Pick a finish for the native mini-player. Its controls stay native.</p>
           <div class="g5-mini-choice-grid">${G5_MINI_LOOKS.map((s) => `<button class="g5-mini-choice" type="button" data-mini-look="${s.id}" aria-pressed="false"><span class="g5-mini-choice-art"></span><span>${s.label}</span></button>`).join('')}</div>
@@ -1255,6 +1619,7 @@ function g5MountStudio(container) {
   const click = (ev) => {
     const t = ev.target; let el;
     if ((el = t.closest('[data-tab]'))) { g5StudioSetTab(el.dataset.tab); return; }
+    if (g5StudioExtraClick(t, root)) return;
     if ((el = t.closest('[data-scene]'))) { g5ApplyScene(el.dataset.scene); return; }
     if ((el = t.closest('[data-skin]'))) { g5SetSkin(el.dataset.skin); g5SyncAutoSkinTimer(); return; }
     if ((el = t.closest('[data-mini-look]'))) { g5SetMiniLook(el.dataset.miniLook); return; }
@@ -1299,6 +1664,7 @@ function g5MountStudio(container) {
     if (color) { g5State[color.dataset.color] = g5Hex(color.value, g5State[color.dataset.color]); if (g5State.skin !== 'custom') g5State.skin = 'custom'; g5State.autoSkin = false; g5ApplyRoot(); g5InvalidateColors(); g5Persist(); g5StudioRefresh(); }
   };
   const onChange = async (ev) => {
+    if (g5StudioExtraChange(ev)) return;
     if (ev.target.id === 'g5-background-file') { const file = ev.target.files?.[0]; if (file) await g5ImportBackground(file); ev.target.value = ''; return; }
     const input = ev.target.closest?.('[data-setting]'); if (!input) return;
     const key = input.dataset.setting; g5State[key] = Boolean(input.checked); g5Persist(); g5ApplyRoot();
@@ -1308,6 +1674,7 @@ function g5MountStudio(container) {
       case 'deckBackdrop': case 'visualizerEnabled': case 'scrubber': if (g5Deck) { g5ApplyDeckGeometry(); g5Last.layout = null; g5DrawDeck(); } break;
       case 'dynamicAccent': if (g5State.dynamicAccent) { g5LastArtUrl = ''; try { g5SampleArtwork(g5Player()?.getCurrentTrack?.()); } catch (_) {} } else g5ClearDynamicAccent(); break;
       case 'autoSkin': g5SyncAutoSkinTimer(); break;
+      case 'schedule': g5SyncSchedule(true); break;
       case 'beatGlow': if (!g5State.beatGlow && g5Deck) { g5Deck.style.removeProperty('--g5-beat'); g5BeatSet = -1; } break;
       case 'adaptive': g5AdaptCap = 60; break;
     }
@@ -1332,26 +1699,28 @@ function g5MountStudio(container) {
 /* ───────────────────────── wiring ───────────────────────── */
 function g5FollowHostVariant(v) { if (g5State.autoSkin) return; if (G5_SKINS.some((s) => s.id === v && s.id !== 'custom') && g5State.skin !== v) g5SetSkin(v, false); }
 function g5OnTrack(track) {
+  g5AfterTrack(track);
   g5CurrentTrackId = track?.id || null;
   if (track?.id && g5History[0]?.id !== track.id) { g5History.unshift({ id: track.id, title: track.title, artist: track.artist, at: Date.now() }); if (g5History.length > 12) g5History.pop(); g5Session.tracks++; if (g5Deck?.dataset.g5Drawer === 'history') g5RenderHistory(); }
   g5SampleArtwork(track); g5DrawDeck(); g5DrawMini(); g5StudioNow(); g5SyncEdge();
 }
 function g5OnPlayState() {
+  g5AfterPlayState();
   g5SettleUntil = performance.now() + 700; g5DrawDeck(); g5DrawMini(); g5StudioNow(); g5SyncEdge();
   if (!g5IsPlaying()) { g5Session.last = 0; if (g5Deck && g5BeatSet !== 0) { g5Beat = 0; g5BeatSet = -1; } }
   g5RequestLoop();
 }
 function g5OnProgress() {
   const now = performance.now();
-  if (g5IsPlaying()) { if (g5Session.last && now - g5Session.last < 3500) g5Session.seconds += (now - g5Session.last) / 1000; g5Session.last = now; } else g5Session.last = 0;
-  g5DrawDeck();
+  if (g5IsPlaying()) { if (g5Session.last && now - g5Session.last < 3500) g5Session.seconds += (now - g5Session.last) / 1000; g5InsAddSeconds((now - g5Session.last) / 1000); g5Session.last = now; } else g5Session.last = 0;
+  g5EnforceVolume(); g5InsConfirm(); g5DrawDeck();
 }
 function g5EventOn(name, fn) { try { const off = LastWave?.events?.on?.(name, fn); if (typeof off === 'function') g5Offs.push(off); } catch (err) { console.warn('[Gear 5] event subscription failed', name, err); } }
 function g5Register(label, fn) { try { const off = fn(); if (typeof off === 'function') g5Offs.push(off); } catch (err) { console.error(`[Gear 5] ${label} registration failed`, err); } }
 
 g5ApplyRoot(); g5Persist(true); g5EnsureSoftFromFull();
 try { if (LastWave?.theme?.onVariantChange) g5Offs.push(LastWave.theme.onVariantChange(g5FollowHostVariant)); } catch (_) {}
-g5SyncAutoSkinTimer();
+g5SyncAutoSkinTimer(); g5SyncSchedule(false); g5InsStart();
 
 g5Register('icon pack', () => LastWave?.ui?.registerIconPack?.(G5_ICONS, pluginId));
 g5Register('Straw Hat Studio', () => LastWave?.ui?.registerCustomApp?.({ id: 'straw-hat-studio', route: G5_ROUTE, title: 'Straw Hat Studio', mount: g5MountStudio }, pluginId));
@@ -1359,6 +1728,7 @@ g5Register('legacy Studio route', () => LastWave?.ui?.registerCustomApp?.({ id: 
 g5Register('Studio navigation', () => LastWave?.ui?.registerSidebarItem?.({ id: 'straw-hat-studio-nav', label: 'Straw Hat Studio', route: G5_ROUTE, icon: 'sparkles' }, pluginId));
 g5Register('player-bar control', () => LastWave?.ui?.registerPlayerBarControl?.({ id: 'gear5-deck-control', label: 'Open Liberation Deck', icon: 'visualizer', onClick: () => g5ShowDeck(!g5State.deckVisible) }, pluginId));
 g5Register('mini-player control', () => LastWave?.ui?.registerPlayerBarControl?.({ id: 'gear5-mini-control', label: 'Open mini-player', icon: 'miniPlayer', onClick: () => g5OpenMini() }, pluginId));
+g5Register('studio control', () => LastWave?.ui?.registerPlayerBarControl?.({ id: 'gear5-studio-control', label: 'Straw Hat Studio', icon: 'settings', onClick: () => LastWave?.nav?.navigate?.(G5_ROUTE) }, pluginId));
 g5Register('deck menu item', () => LastWave?.ui?.registerTrackMenuItem?.({ id: 'gear5-open-deck', label: 'Open Liberation Deck', onClick: () => g5ShowDeck(true) }, pluginId));
 g5Register('lyrics menu item', () => LastWave?.ui?.registerTrackMenuItem?.({ id: 'gear5-open-lyrics', label: 'Open Lyrics Cinema', onClick: () => { g5State.lyricsCinema = true; g5ApplyRoot(); g5Persist(); LastWave?.nav?.navigate?.('/now-playing'); } }, pluginId));
 
@@ -1383,31 +1753,9 @@ try { g5LifecycleObserver.observe(g5Root, { attributes: true, attributeFilter: [
 try { if (g5Mq?.addEventListener) { g5Mq.addEventListener('change', g5OnMotionOrPerf); g5Offs.push(() => g5Mq.removeEventListener('change', g5OnMotionOrPerf)); } } catch (_) {}
 
 /* Alt shortcuts never steal keystrokes from text fields. */
-const g5KeyHandler = (ev) => {
-  if (!ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
-  const a = document.activeElement;
-  if (a && ((a.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'color'].includes(a.type)) || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || a.isContentEditable)) return;
-  const p = g5Player();
-  switch (ev.key.toLowerCase()) {
-    case 'g': ev.preventDefault(); g5ShowDeck(!g5State.deckVisible); break;
-    case 'l': ev.preventDefault(); g5State.lyricsCinema = true; g5ApplyRoot(); g5Persist(); LastWave?.nav?.navigate?.('/now-playing'); break;
-    case 's': ev.preventDefault(); LastWave?.nav?.navigate?.(G5_ROUTE); break;
-    case 'q': if (g5Deck) { ev.preventDefault(); g5State.showQueue = !g5State.showQueue; g5Deck.classList.toggle('g5-show-queue', g5State.showQueue); g5Last.queueBtn = null; g5Persist(); g5StudioRefresh(); g5DrawDeck(); } break;
-    case 'b': if (g5Deck) { ev.preventDefault(); g5CycleDeckMode(); } break;
-    case 'v': ev.preventDefault(); g5CycleVisualizer(); break;
-    case 'm': ev.preventDefault(); g5ToggleMute(); g5DrawDeck(); break;
-    case 'z': ev.preventDefault(); g5CycleSleep(); break;
-    case 'n': ev.preventDefault(); g5OpenMini(); break;
-    case 'a': if (g5Deck) { ev.preventDefault(); g5CycleAB(); } break;
-    case 'c': ev.preventDefault(); g5CopyTrack(); break;
-    case 'arrowleft': ev.preventDefault(); p?.previous?.(); break;
-    case 'arrowright': ev.preventDefault(); p?.next?.(); break;
-    case 'arrowup': ev.preventDefault(); g5AdjustVolume(0.05); break;
-    case 'arrowdown': ev.preventDefault(); g5AdjustVolume(-0.05); break;
-  }
-};
+const g5KeyHandler = (ev) => g5HandleKey(ev);
 window.addEventListener('keydown', g5KeyHandler); g5Offs.push(() => window.removeEventListener('keydown', g5KeyHandler));
-const g5ResizeHandler = () => { g5MarkCanvasesDirty(); if (g5Deck) { g5ApplyDeckGeometry(); const r = g5Deck.getBoundingClientRect(); if (r.right > innerWidth || r.bottom > innerHeight) { g5State.deck.x = Math.max(8, innerWidth - g5Deck.offsetWidth - 8); g5State.deck.y = Math.max(8, innerHeight - g5Deck.offsetHeight - 8); g5ApplyDeckGeometry(); g5Persist(); } } };
+const g5ResizeHandler = () => { g5MarkCanvasesDirty(); g5PlaceEdge(); if (g5Deck) { g5ApplyDeckGeometry(); const r = g5Deck.getBoundingClientRect(); if (r.right > innerWidth || r.bottom > innerHeight) { g5State.deck.x = Math.max(8, innerWidth - g5Deck.offsetWidth - 8); g5State.deck.y = Math.max(8, innerHeight - g5Deck.offsetHeight - 8); g5ApplyDeckGeometry(); g5Persist(); } } };
 window.addEventListener('resize', g5ResizeHandler); g5Offs.push(() => window.removeEventListener('resize', g5ResizeHandler));
 
 if (g5State.deckVisible && !document.querySelector('[data-lw="mini-player"]')) g5ShowDeck(true);
@@ -1418,14 +1766,14 @@ return () => {
   g5StopLoop();
   if (g5PersistTimer) { clearTimeout(g5PersistTimer); g5PersistTimer = 0; g5WriteState(); }
   if (g5AutoSkinTimer) { clearInterval(g5AutoSkinTimer); g5AutoSkinTimer = 0; }
-  if (g5SleepTimer) { clearInterval(g5SleepTimer); g5SleepTimer = 0; } g5CancelSleepFade();
+  if (g5SleepTimer) { clearInterval(g5SleepTimer); g5SleepTimer = 0; } g5CancelSleepFade(); g5CleanupExtras();
   clearTimeout(g5SeekTimer); g5ArtToken++;
   try { g5Observer?.disconnect(); } catch (_) {} try { g5LifecycleObserver?.disconnect(); } catch (_) {}
   try { g5Ro?.disconnect(); } catch (_) {}
   g5UnmountMini(); g5UnloadFonts(); g5EdgeEl?.remove(); g5EdgeEl = null; g5Targets.clear();
   g5Deck?.remove(); g5Deck = null;
   for (const off of g5Offs) { try { off(); } catch (_) {} }
-  for (const key of ['gear5Skin', 'gear5Quality', 'gear5Radius', 'gear5Type', 'gear5Glow', 'gear5Dynamic', 'gear5Bloom', 'gear5Drift', 'gear5MiniLook', 'gear5MiniLyrics', 'gear5Playing', 'gear5LyricsCinema', 'gear5LyricsSize', 'gear5BackgroundPreset', 'gear5BgImage']) delete g5Root.dataset[key];
-  for (const prop of ['--g5-glass-blur', '--g5-atmosphere-opacity', '--g5-scrim-top', '--g5-scrim-bottom', '--g5-img-sharp-o', '--g5-img-soft-o', '--g5-img-full', '--g5-img-soft', '--g5-lyrics-scale', '--g5-custom-primary', '--g5-custom-secondary', '--g5-dynamic-primary', '--g5-dynamic-secondary']) g5Root.style.removeProperty(prop);
+  for (const key of ['gear5Skin', 'gear5Quality', 'gear5Radius', 'gear5Type', 'gear5Density', 'gear5Nav', 'gear5Dock', 'gear5Card', 'gear5LyricsFont', 'gear5LyricsAlign', 'gear5Contrast', 'gear5Solid', 'gear5Glow', 'gear5Dynamic', 'gear5Bloom', 'gear5Drift', 'gear5MiniLook', 'gear5MiniLyrics', 'gear5Playing', 'gear5LyricsCinema', 'gear5LyricsSize', 'gear5BackgroundPreset', 'gear5BgImage']) delete g5Root.dataset[key];
+  for (const prop of ['--g5-glass-blur', '--g5-atmosphere-opacity', '--g5-scrim-top', '--g5-scrim-bottom', '--g5-img-sharp-o', '--g5-img-soft-o', '--g5-img-full', '--g5-img-soft', '--g5-lyrics-scale', '--g5-custom-primary', '--g5-custom-secondary', '--g5-dynamic-primary', '--g5-dynamic-secondary', '--g5-amb-a', '--g5-amb-b', '--g5-amb-oa', '--g5-amb-ob']) g5Root.style.removeProperty(prop);
   g5VarCache.clear();
 };

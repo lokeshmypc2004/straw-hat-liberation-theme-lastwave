@@ -4,16 +4,17 @@
 
 ### A premium, performance-first music-player theme for **LastWave**
 
-![version](https://img.shields.io/badge/version-6.0.0-9d91ec?style=for-the-badge)
+![version](https://img.shields.io/badge/version-7.0.0-9d91ec?style=for-the-badge)
 ![platform](https://img.shields.io/badge/LastWave-plugin%20API%20v1-e5c991?style=for-the-badge)
 ![type](https://img.shields.io/badge/type-theme%20%2B%20script-70cdd2?style=for-the-badge)
 ![deps](https://img.shields.io/badge/dependencies-none-78c9ad?style=for-the-badge)
-![size](https://img.shields.io/badge/size-~350%20KB-8796d8?style=for-the-badge)
+![size](https://img.shields.io/badge/size-~400%20KB-8796d8?style=for-the-badge)
 
 Obsidian glass · mineral light · champagne gold · sea-glass cyan.
-A floating **Liberation Deck** console with a waveform seek bar and A–B loop, an embedded **typography system**,
-six live wave modes, cinematic lyrics, nine skins, a premium player dock,
-a tabbed **Straw Hat Studio**, and an engine built so it stays smooth.
+A floating **Liberation Deck** (Island · Compact · Standard · **Card** · Cinema) with a waveform seek bar, A–B loop and Up-next pill,
+**Artwork Ambience**, a floating dock and pill navigation, an embedded **typography system**, ten skins,
+and a 17-tab **Straw Hat Studio** with My Looks, Automation, Insights, rebindable shortcuts and diagnostics —
+all on an engine built so it stays smooth.
 
 [Features](#-features) · [Install](#-install) · [Quality tiers](#-performance--quality-tiers) · [Shortcuts](#-keyboard-shortcuts) · [Settings](#-settings-reference) · [Architecture](#-architecture) · [Changelog](#-changelog)
 
@@ -27,6 +28,9 @@ a tabbed **Straw Hat Studio**, and an engine built so it stays smooth.
 2. [Features](#-features)
    - [Look & atmosphere](#look--atmosphere)
    - [Typography](#typography)
+   - [Interface & atmosphere](#interface--atmosphere)
+   - [Automation, Insights & My Looks](#automation-insights--my-looks)
+   - [Accessibility & diagnostics](#accessibility--diagnostics)
    - [Liberation Deck](#liberation-deck)
    - [Mini-player integration](#mini-player-integration)
    - [Live waves & Edge Spectrum](#live-waves--edge-spectrum)
@@ -59,8 +63,8 @@ music-player features on top of the host app. It ships as a single plugin folder
 | | |
 |---|---|
 | **Plugin id** | `one-piece-gear5-liberation` |
-| **Current version** | `6.0.0` ("Prestige") |
-| **Files** | `manifest.json`, `theme.css` (~75 KB), `theme.js` (~275 KB, of which ~150 KB are the embedded fonts), `FONTS-OFL.txt`, `README.md` |
+| **Current version** | `7.0.0` ("Sun God") |
+| **Files** | `manifest.json`, `theme.css` (~85 KB), `theme.js` (~310 KB, of which ~150 KB are the embedded fonts), `FONTS-OFL.txt`, `README.md` |
 | **Design goal** | Rich to look at, cheap to run: static paint for big surfaces, a single render loop that only runs while music plays |
 | **Art & fonts** | 100 % original CSS/SVG. No official artwork, logos or screenshots. Four open fonts (SIL OFL 1.1) are embedded — see [Typography](#typography) |
 
@@ -96,6 +100,18 @@ A real type system, not just system fonts. Four open-licence variable fonts are 
 - Every stack ends in the system UI font, so glyphs a subset lacks (for example **Tamil, CJK, Arabic**) fall back cleanly to your system font.
 - Studio → **Typography** shows a live specimen for each pairing.
 
+### Interface & atmosphere
+
+Redesigned in v7 with the host's own Now Playing / Home screens as a visual reference (floating glass dock, pill navigation, big rounded cards, cool lavender accent, blurred-cover backdrop).
+
+- **Artwork Ambience** — a new backdrop source. The whole app sits on a soft, colour-matched wash of the *current cover*, cross-fading between tracks. It uses a tiny pre-scaled copy of the artwork that the browser smooths when upscaling, so there is **no blur filter** and almost no cost. Strength slider included.
+- **Floating dock** — the native player bar gets a rounded glass look with a gradient ring and a soft shadow (or *Flush*, a slim top hairline). In **Rich** quality it becomes translucent glass.
+- **Pill navigation** — Glass, Solid or Outline styling with a clear active-item ring.
+- **Density** — Compact / Comfortable / Spacious track rows.
+- **Card style** — Solid, Glass or Outline panels. **Corner style** — Sharp / Soft / Round.
+- **Periwinkle** skin (cool lavender + warm peach) and the **Periwinkle Glass** Scene that combines it with Artwork Ambience, round corners and glass cards. Nine Scenes in total.
+- The **Edge Spectrum** now measures the real dock and hugs its top edge, so it sits correctly on a floating, margin-inset dock.
+
 ### Liberation Deck
 
 A draggable, resizable floating **Console** that works on top of any screen. Redesigned in v6 around a large gradient display title, a chip row (*Now playing · codec · **Hi-Res***), a **Wave Scrubber** seek bar, a full-width live-wave strip, and a pill-shaped control bar.
@@ -105,6 +121,7 @@ A draggable, resizable floating **Console** that works on top of any screen. Red
 | **Island** | 460 × 80 | A slim pill: artwork, title/artist, previous / play / next, layout & hide buttons, progress hairline (click or drag to seek) |
 | **Compact** | 460 × 360 | Small artwork, title, scrubber and full transport |
 | **Standard** | 580 × 430 | Artwork, marquee title, chip row, Wave Scrubber, live-wave strip, transport pill, extras, volume |
+| **Card** | 400 × 660 | Portrait layout modelled on the host's Now Playing panel: big artwork, title, scrubber, transport, volume and an **Up-next pill** |
 | **Cinema** | 780 × 520 | Large artwork, bigger title and waveform |
 
 **Premium controls (new in v6)**
@@ -113,6 +130,7 @@ A draggable, resizable floating **Console** that works on top of any screen. Red
 - **Hi-Res badge** — a gold chip appears for tracks above 16-bit or above 48 kHz.
 - **Copy “Title — Artist”** to the clipboard in one click.
 - Gradient display-font title, chip row, and a transport **pill** with an accent play button.
+- **Up-next pill** (Card layout) — shows the next queued track; click to play it.
 
 **Controls & polish**
 - Shuffle · previous · play/pause · next · repeat (with a repeat-one badge) · like.
@@ -158,7 +176,7 @@ Six modes, all driven by LastWave's real **48-band** spectrum:
 
 ### Lyrics Cinema
 
-Cinematic styling for LastWave's **native** synchronized lyrics (timing and lyric data stay owned by LastWave): spotlighted active line with glow, dimmed neighbours, richer stage background, and an optional **lyric size** slider (80–140 %, best effort via CSS `zoom`). Open it from the Deck, the track menu, Studio or <kbd>Alt</kbd>+<kbd>L</kbd>.
+Cinematic styling for LastWave's **native** synchronized lyrics (timing and lyric data stay owned by LastWave): spotlighted active line with glow, dimmed neighbours, richer stage background, and an optional **lyric size** slider (80–140 %, best effort via CSS `zoom`). Open it from the Deck, the track menu, Studio or <kbd>Alt</kbd>+<kbd>L</kbd>. **New in v7:** choose the **lyric font** (Native, Clean sans, Display, Serif — with Devanagari/Tamil/Bengali-aware fallbacks) and **alignment** (left or centred).
 
 ### Sleep timer, history & session stats
 
@@ -166,22 +184,43 @@ Cinematic styling for LastWave's **native** synchronized lyrics (timing and lyri
 - **History** — last 12 tracks played this session (in the Deck drawer).
 - **Session stats** — listening time and tracks played (Studio → Overview).
 
+### Automation, Insights & My Looks
+
+- **My Looks** — save your current colours, typography, backdrop preset, Deck and wave settings as a *named Look* (up to 12) and switch in one tap. Wallpaper images are not part of a Look.
+- **Scene schedule** — pick a Scene for *Morning (05–12), Afternoon (12–17), Evening (17–22), Night (22–05)*; the matching Scene is applied when a period begins.
+- **Hearing safety** — a hard **maximum volume** and optional **quiet hours** with a lower ceiling (checked about once a second).
+- **Stop after this track**, **Auto-open the Deck** when playback starts, and an optional **“Now playing” toast**.
+- **Listening Insights** — today / last 7 days / all-time listening time, tracks played, a 7-day chart, **top artists** and **most-played tracks**. Stored only on your device (per-day totals and counts — never lyrics, files or timestamps of individual plays); one click to clear.
+- **Rebindable shortcuts** — click any action in Studio → Shortcuts and press the new key; duplicates and invalid keys are refused.
+
+### Accessibility & diagnostics
+
+- **High contrast**, **always-reduced motion** (independent of the OS setting) and **Reduce transparency** (turns every blur off).
+- **Health** tab — shows which LastWave APIs and host elements were detected and the current environment, with a **Copy diagnostics report** button for bug reports.
+
 ### Straw Hat Studio
 
 A tabbed control centre registered at `/app/straw-hat-studio` (legacy route `/app/gear5-studio` still works) and in the sidebar.
 
-| Tab | Contents |
-|---|---|
-| **Overview** | Hero, session stats, sleep timer, quick switches |
-| **Scenes** | The eight one-tap Scenes |
-| **Colour** | Nine skins, custom colour pickers, Sun Cycle, ambient lighting, corner style |
-| **Typography** | Four embedded type pairings with live specimens, font credits |
-| **Backdrop** | Presets, wallpaper import/drag-drop, visibility & softness, drift, bloom, texture |
-| **Waves** | Live preview canvas, six modes, sensitivity, Deck visualizer, Edge Spectrum, beat glow |
-| **Deck** | Four layouts, framed/vinyl art, **Wave Scrubber**, artwork backdrop, queue drawer, remaining time, reset layout |
-| **Lyrics & Mini** | Lyrics Cinema options and the five mini-player finishes |
-| **Performance** | Quality tiers, FPS cap, Adaptive quality, glass blur, **live performance meter** |
-| **Backup** | Export / import / reset settings (as text) and the shortcut list |
+| Group | Tab | Contents |
+|---|---|---|
+| — | **Overview** | Hero, session stats, sleep timer + *stop after this track*, quick switches |
+| Appearance | **Scenes** | Nine one-tap Scenes |
+| | **My Looks** | Save / apply / delete named Looks |
+| | **Colour** | Ten skins, custom colour pickers, Sun Cycle, ambient lighting |
+| | **Typography** | Four embedded type pairings with live specimens, font credits |
+| | **Interface** | Density, navigation style, dock style, card style, corner style |
+| | **Backdrop** | Presets, **Artwork ambience**, wallpaper import/drag-drop, visibility & softness, drift, bloom, texture |
+| Player | **Waves** | Live preview canvas, six modes, sensitivity, Edge Spectrum, beat glow |
+| | **Deck** | Five layouts, framed/vinyl art, Wave Scrubber, artwork backdrop, drawer, remaining time, reset layout |
+| | **Lyrics & Mini** | Lyrics Cinema, size, **font**, **alignment**, five mini-player finishes |
+| Smart | **Automation** | Scene schedule, hearing safety, quiet hours, auto-Deck, now-playing toast |
+| | **Insights** | Listening time, 7-day chart, top artists and tracks |
+| | **Shortcuts** | Rebind every shortcut |
+| System | **Performance** | Quality tiers, FPS cap, Adaptive quality, glass blur, live meter |
+| | **Accessibility** | Contrast, motion, reduce transparency |
+| | **Health** | API / host-element checks, diagnostics report |
+| | **Backup** | Export / import / reset settings |
 
 ### Restyled native surfaces
 
@@ -227,7 +266,7 @@ LastWave's own **Performance Mode** and the OS **reduced-motion** preference alw
 
 ## ⌨ Keyboard shortcuts
 
-Shortcuts use <kbd>Alt</kbd> and are ignored while you type in text fields.
+Shortcuts use <kbd>Alt</kbd> and are ignored while you type in text fields. **Every shortcut can be rebound** in Studio → Shortcuts; these are the defaults.
 
 | Shortcut | Action |
 |---|---|
@@ -244,6 +283,7 @@ Shortcuts use <kbd>Alt</kbd> and are ignored while you type in text fields.
 | <kbd>Alt</kbd>+<kbd>Z</kbd> | Cycle the sleep timer |
 | <kbd>Alt</kbd>+<kbd>A</kbd> | A–B loop: set start → set end → clear |
 | <kbd>Alt</kbd>+<kbd>C</kbd> | Copy “Title — Artist” |
+| <kbd>Alt</kbd>+<kbd>X</kbd> | Stop after this track |
 | <kbd>Esc</kbd> | Hide a focused Deck |
 
 ---
@@ -303,6 +343,23 @@ All settings are edited in Straw Hat Studio and saved under the key `gear5_state
 | `lyricsCinema` | boolean | `true` | Lyrics Cinema styling |
 | `lyricsScale` | 80–140 | `100` | Lyric size (%) |
 | `lastVolume` | 0.05–1 | `0.7` | Volume restored by Mute |
+| `backgroundSource` | `preset` `custom` `artwork` | `preset` | Backdrop source (v7 adds `artwork`) |
+| `ambientStrength` | 0–100 | `55` | Artwork ambience strength (%) |
+| `density` | `compact` `comfortable` `spacious` | `comfortable` | Track-row density |
+| `navStyle` | `glass` `solid` `outline` | `glass` | Pill-navigation style |
+| `dockStyle` | `floating` `flush` | `floating` | Player-dock style |
+| `cardStyle` | `solid` `glass` `outline` | `solid` | Panel style |
+| `lyricsFont` | `native` `sans` `display` `serif` | `native` | Lyric font |
+| `lyricsAlign` | `left` `center` | `left` | Lyric alignment |
+| `contrast` | `standard` `high` | `standard` | Contrast |
+| `motion` | `system` `reduced` | `system` | Motion preference override |
+| `solid` | boolean | `false` | Reduce transparency (no blur anywhere) |
+| `volumeCap` | 50–100 | `100` | Maximum volume (%) |
+| `quietHours` / `quietFrom` / `quietTo` / `quietCap` | bool / 0–23 / 0–23 / 10–100 | `false` / `22` / `7` / `40` | Quiet-hours ceiling |
+| `schedule` + `schedMorning` `schedAfternoon` `schedEvening` `schedNight` | bool + Scene ids | `false` + empty | Scene schedule |
+| `autoDeck` | boolean | `false` | Open the Deck when playback starts |
+| `trackToast` | boolean | `false` | “Now playing” toast |
+| `keys` | `{ actionId: key }` | `{}` | Shortcut overrides |
 
 **Backup:** *Studio → Backup → Export & copy* produces a JSON block (`{ "app": "gear5-liberation", "version": "…", "settings": { … } }`). Paste it back and choose *Import settings*. Your wallpaper image is **not** included in exports.
 
@@ -311,7 +368,7 @@ All settings are edited in Straw Hat Studio and saved under the key `gear5_state
 ## 🔒 Data, storage & privacy
 
 - Everything stays **on your device** in LastWave's per-plugin storage. Nothing is uploaded and the theme makes no network requests.
-- Storage keys: `gear5_state_v5` (settings), `gear5_bg_v5` (wallpaper, JPEG data URL ≤ ~520 k characters), `gear5_bgs_v5` (tiny soft copy for the softness cross-fade). Legacy keys `gear5_state_v4`, `gear5_state_v3` and `gear5_bg_v4` are read once for migration.
+- Storage keys: `gear5_state_v5` (settings), `gear5_bg_v5` (wallpaper, JPEG data URL ≤ ~520 k characters), `gear5_bgs_v5` (tiny soft copy for the softness cross-fade), `gear5_insights_v1` (listening insights) and `gear5_looks_v1` (saved Looks). Legacy keys `gear5_state_v4`, `gear5_state_v3` and `gear5_bg_v4` are read once for migration.
 - Album artwork is only read to extract a palette and a 24 × 24 backdrop; cross-origin artwork that cannot be read simply falls back to the track's `accentColor`.
 - No fonts or images are loaded from the internet: the four fonts are embedded in `theme.js` and registered from binary data. Session-only data (A–B points, the Scrubber's recorded energy, history, sleep timer) is kept in memory and not persisted.
 
@@ -365,7 +422,7 @@ Only documented plugin API v1 is used; everything is optional-chained so a missi
 - **`LastWave.library`** — `toggleLike(trackId)`, `isLiked`
 - **`LastWave.events.on`** — `trackChange`, `playState`, `progress`, `queueUpdate`
 - **`LastWave.nav.navigate`**, **`LastWave.window.toggleMiniPlayer`**
-- **`LastWave.ui`** — `showToast`, `registerIconPack`, `registerCustomApp`, `registerSidebarItem`, `registerPlayerBarControl` (Deck button + Mini-player button), `registerTrackMenuItem` (Open Liberation Deck, Open Lyrics Cinema)
+- **`LastWave.ui`** — `showToast`, `registerIconPack`, `registerCustomApp`, `registerSidebarItem`, `registerPlayerBarControl` (Deck, Mini-player and Studio buttons), `registerTrackMenuItem` (Open Liberation Deck, Open Lyrics Cinema)
 - **`LastWave.storage(pluginId)`** — `get` / `set`
 - **`LastWave.theme`** — `getVariant`, `onVariantChange`
 
@@ -378,6 +435,9 @@ Only documented plugin API v1 is used; everything is optional-chained so a missi
 - **Lyric size** uses CSS `zoom` and is best-effort; it may not affect every lyric layout.
 - The **mini-player repair** relies on DOM heuristics for duplicate seek rows and empty lyric strips; if a host update changes that markup the cosmetic clean-up simply does nothing.
 - The Deck cannot be restored automatically after the mini-player closes (by design: launching the mini-player closes it).
+- The v7 navigation/dock/card styling was written from the host's documented `data-lw` hooks and **screenshots of the host UI**, not from its source. If a hook is not present on your build the related style simply has no effect (see Studio → Health).
+- The host's navigation is a pill; the theme's sidebar entry may not appear there, so Straw Hat Studio is also reachable from a **playbar button**, the Deck, and <kbd>Alt</kbd>+<kbd>S</kbd>.
+- Artwork Ambience needs readable artwork (cross-origin images that cannot be sampled show no ambience).
 - Adaptive quality only steps the frame rate *down*; choose a higher cap in Studio → Performance to reset it.
 
 ---
@@ -393,7 +453,7 @@ node --check theme.js                                  # syntax
 node -e "JSON.parse(require('fs').readFileSync('manifest.json','utf8'))"   # manifest
 ```
 
-The project's test suite (kept outside the plugin folder) runs `theme.js` as a function body against a mock `LastWave` host in **jsdom** and checks 90+ behaviours, including: font registration and teardown, Wave Scrubber, A–B loop, copy-track, Hi-Res chip, loop discipline (idle while paused), no per-frame `<html>` writes, Deck layouts, drag-by-transform, sleep timer + fade, history, tabbed Studio, quality tiers, scenes, custom colours, backup/restore, hotkeys, icon consistency, the mini-player launch/close behaviour, the init guard, v3/v4 migration, and full teardown. A companion benchmark compares canvas calls, style reads and `<html>` writes per second between versions.
+The project's test suite (kept outside the plugin folder) runs `theme.js` as a function body against a mock `LastWave` host in **jsdom** and checks 140+ behaviours, including: font registration and teardown, Wave Scrubber, A–B loop, copy-track, Hi-Res chip, loop discipline (idle while paused), no per-frame `<html>` writes, Deck layouts, drag-by-transform, sleep timer + fade, history, tabbed Studio, quality tiers, scenes, custom colours, backup/restore, hotkeys, icon consistency, the mini-player launch/close behaviour, the init guard, v3/v4 migration, and full teardown. A companion benchmark compares canvas calls, style reads and `<html>` writes per second between versions.
 
 Tips: the script must remain a **function body** (no `import`/`export`) and must **return its cleanup function**.
 
@@ -417,11 +477,27 @@ Tips: the script must remain a **function body** (no `import`/`export`) and must
 
 **Tamil / CJK text looks different from the Latin text.** Expected: the embedded fonts are Latin subsets, so other scripts use your system font.
 
+**I can't find Straw Hat Studio.** Use the Studio button in the playbar, the gear icon in the Deck header, the track menu, or <kbd>Alt</kbd>+<kbd>S</kbd>.
+
+**The lyrics font looks wrong.** Studio → Lyrics & Mini → *Lyric font*. *Clean sans* and *Serif* include Devanagari/Tamil/Bengali-aware fallbacks; *Native* keeps whatever LastWave uses.
+
+**Artwork Ambience is too strong / too faint.** Studio → Backdrop → *Artwork ambience strength*.
+
+**My volume keeps dropping.** Check Studio → Automation → *Hearing safety* and *Quiet hours*.
+
 **Where are the screenshots?** This repository intentionally contains none of the host app's artwork. Add your own captures under `docs/` and link them here.
 
 ---
 
 ## 📜 Changelog
+
+### 7.0.0 — "Sun God"
+- **Interface** reworked with the host's own UI as a reference: floating glass dock, pill navigation styling, big rounded glass cards, **Periwinkle** skin, **Artwork Ambience** backdrop, density / navigation / dock / card style options.
+- **Deck**: new portrait **Card** layout with an **Up-next pill**; the Edge Spectrum now hugs a floating dock.
+- **Lyrics**: font (Native / Clean sans / Display / Serif) and alignment controls with Indic-script fallbacks.
+- **Straw Hat Studio** grows to **17 tabs in 4 groups**: *My Looks*, *Interface*, *Automation* (scene schedule, hearing safety, quiet hours, stop-after-track, auto-Deck, now-playing toast), *Insights*, *Shortcuts* (rebind everything), *Accessibility* (contrast, forced reduced motion, reduce transparency) and *Health* (diagnostics report).
+- **Playbar** gets a Straw Hat Studio button next to the Deck and Mini-player buttons.
+- Fixed *Stop after this track* failing when no track change had been seen yet; 141 automated checks; no performance regression versus v6.
 
 ### 6.0.0 — "Prestige"
 - **New Liberation Deck Console UI**: gradient display-font title, chip row, Hi-Res badge, full-width live-wave strip, transport pill, bigger layouts (Island 460×80, Compact 460×360, Standard 580×430, Cinema 780×520).

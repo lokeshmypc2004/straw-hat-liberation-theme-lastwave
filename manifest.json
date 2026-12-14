@@ -2,32 +2,39 @@
   "id": "one-piece-gear5-liberation",
   "name": "One Piece — Gear 5 Liberation",
   "type": "theme",
-  "version": "6.0.0",
+  "version": "7.0.0",
   "apiVersion": 1,
   "minAppVersion": "3.0.0",
   "author": {
     "name": "Local Custom Theme"
   },
-  "description": "Prestige Edition: a new Liberation Deck Console with a Wave Scrubber seek bar, A–B loop and Hi-Res badge; an embedded typography system (4 pairings); a premium player dock; three quality tiers with adaptive frame rate; playbar mini-player button; Edge Spectrum, Sleep timer, nine skins, Scenes, Lyrics Cinema and a tabbed Straw Hat Studio.",
+  "description": "Sun God Edition: portrait Card Deck with Up-next pill, Artwork Ambience, floating dock and pill-nav styling, Periwinkle skin, embedded typography, My Looks, Automation (schedule, hearing safety, stop-after-track), Listening Insights, rebindable shortcuts, Accessibility and Health tools, and a 17-tab Straw Hat Studio — on the performance-first engine.",
   "tags": [
     "ab-loop",
+    "accessibility",
     "adaptive-atmosphere",
     "adaptive-quality",
+    "artwork-ambience",
     "artwork-bloom",
+    "automation",
     "beat-reactive",
+    "card-layout",
     "custom-background",
     "dark",
     "edge-spectrum",
     "gear-5",
     "glass",
     "hi-res",
+    "insights",
     "island",
+    "looks",
     "lyrics",
     "lyrics-cinema",
     "music-player",
     "nika",
     "one-piece",
     "performance",
+    "periwinkle",
     "premium",
     "prestige",
     "rich-edition",
@@ -35,6 +42,7 @@
     "sleep-timer",
     "straw-hat-studio",
     "sun-cycle",
+    "sun-god",
     "typography",
     "vinyl",
     "visualizer",
@@ -120,9 +128,18 @@
         "#212939",
         "#E6E9FF"
       ]
+    },
+    {
+      "id": "periwinkle",
+      "name": "Periwinkle",
+      "swatch": [
+        "#0A0C16",
+        "#1D2135",
+        "#A2A7F7"
+      ]
     }
   ],
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-10",
   "entry": "theme.css",
   "script": "theme.js"
 }
