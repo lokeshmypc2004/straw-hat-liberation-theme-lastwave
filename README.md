@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🌞 One Piece — Gear 5 Liberation
+#  Straw Hat Liberation
 
 ### A premium, performance-first music-player theme for **LastWave**
 
