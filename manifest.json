@@ -50,7 +50,13 @@
     "wave-scrubber",
     "waveform"
   ],
-  "previews": [],
+  "previews": [
+    "previews/1.png",
+    "previews/2.png",
+    "previews/3.png",
+    "previews/4.png",
+    "previews/5.png"
+  ],
   "swatch": [
     "#090D15",
     "#192233",
