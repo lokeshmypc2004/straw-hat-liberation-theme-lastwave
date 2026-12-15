@@ -1,9 +1,4 @@
-/*
- * ONE PIECE — GEAR 5 LIBERATION · v5 "NIKA"
- * A performance-first design system: static layered paint, hairline borders, top-lit
- * surfaces and one accent gradient. No always-on blur: backdrop-filter is limited to the
- * Deck, menus and mini-player and only above the Lite tier. Original artwork only.
- */
+
 :root {
   color-scheme: dark;
   --g5-bg: #090d15; --g5-deep: #060910;
