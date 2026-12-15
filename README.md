@@ -1,4 +1,3 @@
-<div align="center">
 
 #  Straw Hat Liberation
 
@@ -18,7 +17,6 @@ all on an engine built so it stays smooth.
 
 [Features](#-features) · [Install](#-install) · [Quality tiers](#-performance--quality-tiers) · [Shortcuts](#-keyboard-shortcuts) · [Settings](#-settings-reference) · [Architecture](#-architecture) · [Changelog](#-changelog)
 
-</div>
 
 ---
 
